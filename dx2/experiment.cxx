@@ -29,4 +29,25 @@ void Experiment::set_crystal(std::shared_ptr<Crystal> crystal) {
   _models.crystal = std::move(crystal);
 }
 
+Profile &Experiment::profile() {
+  if (!_models.profile) {
+    throw std::runtime_error("Experiment has no profile model");
+  }
+  return *_models.profile;
+}
+const Profile &Experiment::profile() const {
+  if (!_models.profile) {
+    throw std::runtime_error("Experiment has no profile model");
+  }
+  return *_models.profile;
+}
+
+void Experiment::set_profile(Profile profile) {
+  _models.profile = std::make_shared<Profile>(std::move(profile));
+}
+
+void Experiment::set_profile(std::shared_ptr<Profile> profile) {
+  _models.profile = std::move(profile);
+}
+
 void Experiment::generate_identifier() { _identifier = ersatz_uuid4(); }

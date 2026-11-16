@@ -5,6 +5,7 @@
 #include <dx2/detector.hpp>
 #include <dx2/goniometer.hpp>
 #include <dx2/imagesequence.hpp>
+#include <dx2/profile.hpp>
 #include <dx2/scan.hpp>
 #include <dx2/utils.hpp>
 #include <nlohmann/json.hpp>
@@ -22,10 +23,12 @@ public:
     Models(std::shared_ptr<Beam> beam, std::shared_ptr<Detector> detector,
            std::shared_ptr<Scan> scan, std::shared_ptr<Goniometer> goniometer,
            std::shared_ptr<ImageSequence> imagesequence,
-           std::shared_ptr<Crystal> crystal = nullptr) // Optional argument
+           std::shared_ptr<Crystal> crystal = nullptr,
+           std::shared_ptr<Profile> profile = nullptr) // Optional argument
         : beam(std::move(beam)), detector(std::move(detector)),
           scan(std::move(scan)), goniometer(std::move(goniometer)),
-          imagesequence(std::move(imagesequence)), crystal(std::move(crystal)) {
+          imagesequence(std::move(imagesequence)), crystal(std::move(crystal)),
+          profile(std::move(profile)) {
     }
 
     std::shared_ptr<Beam> beam;
@@ -34,6 +37,7 @@ public:
     std::shared_ptr<Goniometer> goniometer;
     std::shared_ptr<ImageSequence> imagesequence;
     std::shared_ptr<Crystal> crystal;
+    std::shared_ptr<Profile> profile;
   };
 
   explicit Experiment(Models models, std::string identifier = {});
@@ -63,6 +67,13 @@ public:
 
   void set_crystal(Crystal crystal);
   void set_crystal(std::shared_ptr<Crystal> crystal);
+
+  Profile &profile();
+  const Profile &profile() const;
+  bool has_profile() const { return static_cast<bool>(_models.profile); }
+
+  void set_profile(Profile profile);
+  void set_profile(std::shared_ptr<Profile> profile);
 
   const std::string &identifier() const { return _identifier; }
   void set_identifier(std::string identifier) { _identifier = identifier; }

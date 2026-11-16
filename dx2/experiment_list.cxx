@@ -5,6 +5,7 @@
 #include <dx2/experiment_list.hpp>
 #include <dx2/goniometer.hpp>
 #include <dx2/imagesequence.hpp>
+#include <dx2/profile.hpp>
 #include <dx2/scan.hpp>
 #include <dx2/utils.hpp>
 #include <unordered_set>
@@ -43,6 +44,13 @@ ExperimentList::ExperimentList(const json &experiment_data) {
   if (experiment_data.contains("crystal")) {
     for (const auto &crystal_json : experiment_data["crystal"]) {
       crystals.push_back(std::make_shared<Crystal>(Crystal(crystal_json)));
+    }
+  }
+
+  std::vector<std::shared_ptr<Profile>> profile_models;
+  if (experiment_data.contains("profile")) {
+    for (const auto &profile_json : experiment_data["profile"]) {
+      profile_models.push_back(std::make_shared<Profile>(Profile(profile_json)));
     }
   }
 
