@@ -55,6 +55,9 @@ public:
   std::optional<std::array<double, 2>>
   get_ray_intersection_unbounded(const Vector3d &s1) const;
   std::array<double, 2> get_pixel_size() const;
+  std::array<int, 2> get_image_size() const;
+  std::array<double, 2> get_trusted_range() const;
+  void set_trusted_range(std::array<double, 2> trusted_range);
   json to_json() const;
   Vector3d get_origin() const;
   Vector3d get_fast_axis() const;

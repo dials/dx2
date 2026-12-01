@@ -22,6 +22,7 @@ add_library(
     image/image_source.cxx
     image/h5_image_source.cxx
     image/frame_prefetcher.cxx
+    nxmx.cxx
 )
 add_library(dx2::dx2 ALIAS dx2)
 
