@@ -28,6 +28,7 @@ public:
   void niggli_reduce();
   void set_A_matrix(Matrix3d A);
   json to_json() const;
+  Crystal apply_lattice_constraints() const;
 
 protected:
   void init_from_abc(Vector3d a, Vector3d b, Vector3d c);
