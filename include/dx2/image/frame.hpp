@@ -133,27 +133,6 @@ decltype(auto) visit(BasicFrameView<Byte> view, F &&f) {
   });
 }
 
-/// std::variant over mdspan_2d<T> for every pixel type.
-using FrameVariant = h5dispatch::variant_of_t<mdspan_2d, PixelTypes>;
-
-namespace detail {
-template <typename T> using const_mdspan_2d = mdspan_2d<const T>;
-}
-
-/// std::variant over mdspan_2d<const T> for every pixel type.
-using ConstFrameVariant =
-    h5dispatch::variant_of_t<detail::const_mdspan_2d, PixelTypes>;
-
-/// The view as a variant, for callers who prefer std::visit.
-inline FrameVariant as_variant(FrameView view) {
-  return visit(view, [](auto md) -> FrameVariant { return md; });
-}
-
-/// The view as a variant, for callers who prefer std::visit.
-inline ConstFrameVariant as_variant(ConstFrameView view) {
-  return visit(view, [](auto md) -> ConstFrameVariant { return md; });
-}
-
 /**
  * @brief An owning frame: storage sized for its type and shape.
  *

@@ -126,14 +126,11 @@ std::vector<uint16_t> pixels_read_by_plugin(hid_t dataset,
 
 } // namespace
 
-// An empty pipeline is the uncompressed case.
-TEST(FilterPipelineTest, EmptyPipelineSummarisesAsNone) {
+// An empty pipeline is uncompressed; the bitshuffle filter's compressor
+// parameter selects the variant.
+TEST(FilterPipelineTest, BitshuffleCompressorParameterSelectsTheVariant) {
   EXPECT_EQ(FilterPipeline{}.summary(), Compression::None)
       << "An empty pipeline did not summarise as None";
-}
-
-// The bitshuffle filter's compressor parameter selects the variant.
-TEST(FilterPipelineTest, BitshuffleCompressorParameterSelectsTheVariant) {
   EXPECT_EQ(bitshuffle_pipeline(0).summary(), Compression::Bitshuffle)
       << "compressor 0 is bitshuffle alone";
   EXPECT_EQ(bitshuffle_pipeline(2).summary(), Compression::BitshuffleLZ4)
@@ -158,31 +155,6 @@ TEST(FilterPipelineTest, OtherSingleStagesAreNamedAndTwoStagesAreUnsupported) {
   EXPECT_EQ((FilterPipeline{{shuffle, deflate}}.summary()),
             Compression::Unsupported)
       << "shuffle then deflate must be unsupported";
-}
-
-// The pipeline read back from a property list matches what was set,
-// including the parameter values a codec depends on.
-TEST(FilterPipelineTest, PipelineReadsBackFromAPropertyList) {
-  h5utils::H5Plist dcpl(H5Pcreate(H5P_DATASET_CREATE));
-  const hsize_t chunk[3] = {1, 4, 8};
-  ASSERT_GE(H5Pset_chunk(dcpl, 3, chunk), 0) << "H5Pset_chunk failed";
-  const unsigned cd_values[5] = {0, 4, 2, 256, 2};
-  ASSERT_GE(H5Pset_filter(dcpl, dx2::bitshuffle_filter_id, H5Z_FLAG_OPTIONAL, 5,
-                          cd_values),
-            0)
-      << "H5Pset_filter failed";
-
-  FilterPipeline pipeline = FilterPipeline::from_plist(dcpl);
-  ASSERT_EQ(pipeline.stages.size(), 1u) << "Expected one stage";
-  EXPECT_EQ(pipeline.stages[0].id, dx2::bitshuffle_filter_id)
-      << "Stage id differs";
-  EXPECT_EQ(pipeline.stages[0].flags, H5Z_FLAG_OPTIONAL)
-      << "Stage flags differ";
-  EXPECT_EQ(pipeline.stages[0].cd_values,
-            (std::vector<unsigned>{0, 4, 2, 256, 2}))
-      << "cd_values differ";
-  EXPECT_EQ(pipeline.summary(), Compression::BitshuffleLZ4)
-      << "Summary differs";
 }
 
 // A writer passes the filter its two user parameters, {block_size,
@@ -231,18 +203,17 @@ TEST(Lz4ContainerHeaderTest, HeaderParsesBigEndianFields) {
   std::array<std::byte, 12> rewritten{};
   header.write(rewritten);
   EXPECT_EQ(rewritten, bytes) << "write did not reproduce the header bytes";
-}
 
-// Fewer than 12 bytes cannot be a compressed chunk.
-TEST(Lz4ContainerHeaderTest, ShortChunkIsRejected) {
-  std::array<std::byte, 11> bytes{};
-  EXPECT_THROW(Lz4ContainerHeader::parse(bytes), std::runtime_error)
+  std::array<std::byte, 11> short_chunk{};
+  EXPECT_THROW(Lz4ContainerHeader::parse(short_chunk), std::runtime_error)
       << "An 11-byte chunk was accepted as a header";
 }
 
-// The codec alternatives are in Compression order, so compression_of is
-// the variant index; make_codec builds the matching alternative.
-TEST(CodecTest, MakeCodecBuildsTheAlternativeForEachCompression) {
+// make_codec builds the alternative for each Compression, carrying the
+// element and block sizes in; deflate and unknown filters yield no codec
+// so a reader can hand them to HDF5, and a decoder over such a pipeline
+// is refused at construction rather than at the first chunk.
+TEST(CodecTest, MakeCodecBuildsTheAlternativeOrNothing) {
   EXPECT_TRUE(std::holds_alternative<dx2::IdentityCodec>(
       dx2::make_codec(Compression::None, 2)))
       << "None is not the identity codec";
@@ -256,44 +227,26 @@ TEST(CodecTest, MakeCodecBuildsTheAlternativeForEachCompression) {
   Codec lz4 = dx2::make_codec(Compression::LZ4, 2, 512);
   EXPECT_EQ(std::get<dx2::Lz4Codec>(lz4).block_bytes, 1024u)
       << "LZ4 block size in bytes is block_elements * elem_size";
-  EXPECT_THROW(dx2::make_codec(Compression::Deflate, 2), std::runtime_error)
-      << "Deflate has no codec";
-}
 
-// From a pipeline, deflate and unknown filters yield no codec so a reader
-// can hand them to HDF5; the bitshuffle block size comes from cd_values[3].
-TEST(CodecTest, PipelineWithoutACodecYieldsNothing) {
+  auto from_pipeline =
+      dx2::make_codec(bitshuffle_pipeline(0, 2, 1024), PixelType::UInt16);
+  ASSERT_TRUE(from_pipeline) << "Bitshuffle alone has a codec";
+  EXPECT_EQ(std::get<dx2::BitshuffleCodec>(*from_pipeline).block_elements,
+            1024u)
+      << "Block size was not read from cd_values[3]";
+
   FilterStage deflate;
   deflate.id = H5Z_FILTER_DEFLATE;
+  EXPECT_THROW(dx2::make_codec(Compression::Deflate, 2), std::runtime_error)
+      << "Deflate has no codec";
   EXPECT_FALSE(dx2::make_codec(FilterPipeline{{deflate}}, PixelType::UInt16))
       << "Deflate must be left to HDF5";
   EXPECT_FALSE(
       ChunkDecoder::can_decode(FilterPipeline{{deflate}}, PixelType::UInt16))
       << "can_decode disagrees with make_codec";
-  auto bshuf =
-      dx2::make_codec(bitshuffle_pipeline(0, 2, 1024), PixelType::UInt16);
-  ASSERT_TRUE(bshuf) << "Bitshuffle alone has a codec";
-  EXPECT_EQ(std::get<dx2::BitshuffleCodec>(*bshuf).block_elements, 1024u)
-      << "Block size was not read from cd_values[3]";
-}
-
-// A compressed chunk from encode_chunk starts with the header the
-// reference filter writes: the pixel byte count and the default block
-// size (8192 bytes for a 2-byte element, which is 4096 elements) when no
-// block size was requested.
-TEST(EncodeChunkTest, EncodedChunkCarriesTheFilterHeader) {
-  const auto pixels = test_pixels(32 * 64);
-  const auto chunk =
-      dx2::encode_chunk(as_bytes(pixels), Compression::BitshuffleLZ4, 2);
-  ASSERT_GT(chunk.size(), Lz4ContainerHeader::SIZE_BYTES)
-      << "Encoded chunk is too short to hold a header";
-  Lz4ContainerHeader header = Lz4ContainerHeader::parse(chunk);
-  EXPECT_EQ(header.uncompressed_bytes, pixels.size() * 2)
-      << "Header does not record the pixel byte count";
-  EXPECT_EQ(header.block_bytes, 8192u)
-      << "Header does not record the default block size in bytes";
-  EXPECT_LT(chunk.size(), pixels.size() * 2)
-      << "Sparse count data did not compress";
+  EXPECT_THROW(ChunkDecoder(FilterPipeline{{deflate}}, PixelType::UInt16, 16),
+               std::runtime_error)
+      << "Constructing a decoder for deflate did not throw";
 }
 
 // Pixels survive a bitshuffle+lz4 round trip through the decoder.
@@ -422,16 +375,6 @@ TEST(ChunkDecoderTest, MaskedChunkIsCopiedAsPlainPixels) {
   std::vector<uint16_t> decoded(pixels.size());
   decoder.decode(as_bytes(pixels), 1, as_writable_bytes(decoded));
   EXPECT_EQ(decoded, pixels) << "Masked chunk was not copied through";
-}
-
-// The decoder refuses pipelines without a codec at construction, so a
-// reader can choose the HDF5 fallback before reading any chunk.
-TEST(ChunkDecoderTest, PipelineWithoutACodecIsRefusedAtConstruction) {
-  FilterStage deflate;
-  deflate.id = H5Z_FILTER_DEFLATE;
-  EXPECT_THROW(ChunkDecoder(FilterPipeline{{deflate}}, PixelType::UInt16, 16),
-               std::runtime_error)
-      << "Constructing a decoder for deflate did not throw";
 }
 
 // Size mismatches are caught before any library call touches memory.

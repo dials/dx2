@@ -250,23 +250,20 @@ TEST(NxmxTest, TrustedRangeDefaultsToThePixelTypeRange) {
 }
 
 // Units the reader does not know must fail loudly rather than pass the
-// raw number through as millimetres.
-TEST(NxmxTest, UnknownUnitsAreRefused) {
-  auto master =
+// raw number through, while a quantity with no units attribute is taken as
+// already in dx2's convention.
+TEST(NxmxTest, UnknownUnitsAreRefusedAndMissingUnitsAreTakenAsIs) {
+  auto furlongs =
       open_master(write_master("panel_furlongs", {.length_units = "furlong"}));
-  EXPECT_THROW(
-      dx2::nxmx::read_panel(master, FrameShape{SLOW, FAST}, PixelType::UInt16),
-      std::runtime_error)
+  EXPECT_THROW(dx2::nxmx::read_panel(furlongs, FrameShape{SLOW, FAST},
+                                     PixelType::UInt16),
+               std::runtime_error)
       << "a length in furlongs must be refused";
-}
 
-// A quantity with no units attribute is taken as already in dx2's
-// convention, so a millimetre pixel size without units reads unchanged.
-TEST(NxmxTest, MissingUnitsAreTakenAsMillimetres) {
-  auto master = open_master(
+  auto unitless = open_master(
       write_master("panel_no_units", {.length_units = std::nullopt}));
-  Panel panel =
-      dx2::nxmx::read_panel(master, FrameShape{SLOW, FAST}, PixelType::UInt16);
+  Panel panel = dx2::nxmx::read_panel(unitless, FrameShape{SLOW, FAST},
+                                      PixelType::UInt16);
   EXPECT_DOUBLE_EQ(panel.get_pixel_size()[0], PIXEL_SIZE_MM)
       << "a unitless pixel size must be read as mm";
 }

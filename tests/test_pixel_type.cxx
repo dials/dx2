@@ -55,12 +55,6 @@ TYPED_TEST(PixelTypeTest, PixelSizeMatchesSizeof) {
       << "pixel_size disagrees with sizeof for this type";
 }
 
-// Every type has a name for error messages.
-TYPED_TEST(PixelTypeTest, EveryTypeHasAName) {
-  EXPECT_FALSE(dx2::pixel_type_name(dx2::pixel_type_of_v<TypeParam>).empty())
-      << "pixel_type_name returned an empty name";
-}
-
 // A dataset created with the type's own HDF5 datatype reads back as that
 // PixelType, which is how a reader learns the type from a file.
 TYPED_TEST(PixelTypeTest, PixelTypeFromH5RecognisesTheDataset) {

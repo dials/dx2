@@ -286,13 +286,16 @@ TEST(H5ImageSourceTest, UnfilteredChunksAreOfferedRawWithoutAHeader) {
       << "Plain frame differs";
 }
 
-// A contiguous dataset has no chunks, so frames come through H5Dread.
+// A contiguous dataset has no chunks to offer raw or to pread, so frames
+// come through H5Dread.
 TEST(H5ImageSourceTest, ContiguousDatasetFallsBackToHyperslabReads) {
   const auto fixture = write_fixture<uint16_t>("contiguous", Compression::None,
                                                NUM_FRAMES, false);
   H5ImageSource source(fixture.path);
   EXPECT_FALSE(source.supports_raw_chunks())
       << "A contiguous dataset cannot offer raw chunks";
+  EXPECT_FALSE(source.sources().front().direct_io)
+      << "A contiguous dataset cannot offer pread";
   EXPECT_FALSE(source.chunk_info(0)) << "A contiguous dataset has no chunks";
   std::vector<std::byte> buffer(source.max_raw_chunk_bytes());
   EXPECT_THROW(source.read_raw_chunk(0, buffer), std::runtime_error)
@@ -959,17 +962,4 @@ TEST(H5ImageDirectIoTest, PreadMatchesHdfReadChunkAcrossAUserBlock) {
   }
   H5ImageSource source(path);
   expect_frames(source, {0, 1, 2}, "decoded through the pread path");
-}
-
-// A contiguous dataset has no chunks to pread, so the source reports no
-// direct path and still reads through the hyperslab fallback.
-TEST(H5ImageDirectIoTest, SourceWithoutChunksReportsNoDirectPath) {
-  const auto fixture = write_fixture<uint16_t>(
-      "direct_io_contiguous", Compression::None, NUM_FRAMES, false);
-  H5ImageSource source(fixture.path);
-  EXPECT_FALSE(source.sources().front().direct_io)
-      << "a contiguous dataset cannot offer pread";
-  EXPECT_EQ(to_vector(as_pixels<uint16_t>(source.read_frame(1))),
-            expected_pixels<uint16_t>(1))
-      << "frame 1 differs";
 }

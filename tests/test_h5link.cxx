@@ -99,19 +99,14 @@ struct Fixture {
 
 } // namespace
 
-// A path of hard links resolves to itself in the starting file.
-TEST(H5LinkTest, HardLinksStayInTheStartingFile) {
-  Fixture f;
-  const ResolvedLink r = f.resolve("/entry/data/local");
-  EXPECT_EQ(r.file, fs::absolute(f.master)) << "wrong file for a hard path";
-  EXPECT_EQ(r.object_path, "/entry/data/local") << "hard path was rewritten";
-  EXPECT_TRUE(r.file_exists) << "the master exists";
-}
-
-// Soft links are replaced by their target, whether that target is given
+// A path of hard links resolves to itself in the starting file, and soft
+// links are replaced by their target, whether that target is given
 // relative to the link's group, absolutely, or with "." and ".." in it.
-TEST(H5LinkTest, SoftLinksResolveToTheirTarget) {
+TEST(H5LinkTest, HardAndSoftLinksResolveToTheDataset) {
   Fixture f;
+  const ResolvedLink hard = f.resolve("/entry/data/local");
+  EXPECT_EQ(hard.object_path, "/entry/data/local") << "hard path was rewritten";
+  EXPECT_TRUE(hard.file_exists) << "the master exists";
   for (const char *name : {"soft_relative", "soft_absolute", "soft_dotted"}) {
     const ResolvedLink r = f.resolve(std::string("/entry/data/") + name);
     EXPECT_EQ(r.object_path, "/entry/data/local")

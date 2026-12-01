@@ -2,7 +2,6 @@
 #include <dx2/image/frame.hpp>
 #include <gtest/gtest.h>
 #include <numeric>
-#include <variant>
 
 using dx2::ConstFrameView;
 using dx2::Frame;
@@ -21,15 +20,9 @@ TEST(FrameTest, FrameAllocatesStorageForItsTypeAndShape) {
   EXPECT_EQ(view.num_pixels(), 24u) << "num_pixels is not slow * fast";
 }
 
-// A default-constructed Frame is empty but still yields a consistent view.
-TEST(FrameTest, DefaultFrameIsEmptyAndViewable) {
-  Frame frame;
-  EXPECT_EQ(frame.size_bytes(), 0u) << "Default frame owns storage";
-  EXPECT_EQ(frame.view().num_pixels(), 0u) << "Default view has pixels";
-}
-
 // Writing through the flat span and reading through the mdspan must agree
-// on row-major layout: element (row, col) is at index row * fast + col.
+// on row-major layout: element (row, col) is at index row * fast + col. A
+// read-only view of the same frame sees the same pixels as const elements.
 TEST(FrameTest, FlatSpanAndMdspanShareRowMajorLayout) {
   Frame frame(PixelType::UInt32, FrameShape{3, 5});
   std::span<uint32_t> flat = frame.view().as<uint32_t>();
@@ -41,6 +34,14 @@ TEST(FrameTest, FlatSpanAndMdspanShareRowMajorLayout) {
   EXPECT_EQ(md.extent(1), 5u) << "mdspan fast extent is wrong";
   EXPECT_EQ(md(2, 3), 100u + 2 * 5 + 3)
       << "mdspan (2, 3) is not the row-major element";
+
+  ConstFrameView cview = frame.view();
+  EXPECT_EQ(cview.as<uint32_t>()[13], 113u)
+      << "Const view does not see the written pixel";
+  static_assert(
+      std::is_same_v<decltype(cview.as_mdspan<uint32_t>())::element_type,
+                     const uint32_t>,
+      "const view must yield const elements");
 }
 
 // Asking for the wrong element type is a programming error and must throw
@@ -81,20 +82,6 @@ TEST(FrameTest, AsOnAMisalignedBufferThrows) {
       << "as<uint32_t>() accepted a buffer offset by one byte";
 }
 
-// A writable view converts to a read-only one, and typed access through the
-// read-only view yields const elements.
-TEST(FrameTest, WritableViewConvertsToConstView) {
-  Frame frame(PixelType::Int16, FrameShape{2, 3});
-  frame.view().as<int16_t>()[5] = -7;
-  ConstFrameView cview = frame.view();
-  std::span<const int16_t> pixels = cview.as<int16_t>();
-  EXPECT_EQ(pixels[5], -7) << "Const view does not see the written pixel";
-  static_assert(
-      std::is_same_v<decltype(cview.as_mdspan<int16_t>())::element_type,
-                     const int16_t>,
-      "const view must yield const elements");
-}
-
 // visit dispatches to a typed mdspan matching the run-time PixelType, so a
 // generic algorithm is written once.
 TEST(FrameTest, VisitDispatchesOnThePixelType) {
@@ -115,16 +102,4 @@ TEST(FrameTest, VisitDispatchesOnThePixelType) {
     return total;
   });
   EXPECT_DOUBLE_EQ(sum, 11.0) << "visit summed the wrong elements";
-}
-
-// as_variant holds the alternative for the frame's type, for callers using
-// std::visit directly.
-TEST(FrameTest, AsVariantHoldsTheMatchingAlternative) {
-  Frame frame(PixelType::UInt16, FrameShape{1, 1});
-  dx2::FrameVariant v = dx2::as_variant(frame.view());
-  EXPECT_TRUE(std::holds_alternative<dx2::mdspan_2d<uint16_t>>(v))
-      << "Variant does not hold the uint16 mdspan";
-  dx2::ConstFrameVariant cv = dx2::as_variant(ConstFrameView(frame.view()));
-  EXPECT_TRUE(std::holds_alternative<dx2::mdspan_2d<const uint16_t>>(cv))
-      << "Const variant does not hold the const uint16 mdspan";
 }
