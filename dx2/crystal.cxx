@@ -178,6 +178,19 @@ BasisVectors constrain_tetragonal(BasisVectors basis){
   return {a_new, b_new, c_new};
 }
 
+gemmi::UnitCell constrain_hexagonal_cell(gemmi::UnitCell cell){
+  double ab = 0.5 * (cell.a + cell.b);
+
+  gemmi::UnitCell constrained(
+      ab,
+      ab,
+      cell.c,
+      90.0,
+      90.0,
+      120.0);
+  return constrained;
+}
+
 BasisVectors constrain_hexagonal(BasisVectors basis){
   Vector3d ex = basis.a.normalized();
   Vector3d ez = basis.a.cross(basis.b).normalized();
@@ -290,24 +303,31 @@ BasisVectors constrain_trigonal(const BasisVectors& basis) {
   };
 }
 
-Crystal Crystal::apply_lattice_constraints() const {
-  BasisVectors basis = get_real_space_basis(A_);
-  BasisVectors constrained;
+void Crystal::apply_lattice_constraints(){
+  //BasisVectors basis = get_real_space_basis(A_);
+  //BasisVectors constrained;
+  gemmi::UnitCell constrained;
+  gemmi::Mat33 frac;
   switch (space_group_.crystal_system()) {
 
-    case gemmi::CrystalSystem::Orthorhombic:
+    /*case gemmi::CrystalSystem::Orthorhombic:
       constrained = constrain_orthorhombic(basis);
       break;
 
     case gemmi::CrystalSystem::Tetragonal:
       constrained = constrain_tetragonal(basis);
-      break;
+      break;*/
 
     case gemmi::CrystalSystem::Hexagonal:
-      constrained = constrain_hexagonal(basis);
+      constrained = constrain_hexagonal_cell(get_unit_cell());
+      frac = constrained.frac.mat;
+      B_ << frac.a[0][0], frac.a[1][0], frac.a[2][0],
+        frac.a[0][1], frac.a[1][1], frac.a[2][1],
+        frac.a[0][2], frac.a[1][2], frac.a[2][2];
+      A_ = U_ * B_;
       break;
 
-    case gemmi::CrystalSystem::Cubic:
+    /*case gemmi::CrystalSystem::Cubic:
       constrained = constrain_cubic(basis);
       break;
 
@@ -317,11 +337,12 @@ Crystal Crystal::apply_lattice_constraints() const {
 
     case gemmi::CrystalSystem::Monoclinic:
       constrained = constrain_monoclinic(basis);
-      break;
+      break;*/
 
     default:
-      constrained = basis;
+      A_ = U_ * B_;
+      //constrained = basis;
   }
 
-  return Crystal(constrained.a, constrained.b, constrained.c, space_group_);
+  //return Crystal(constrained.a, constrained.b, constrained.c, space_group_);
 }
