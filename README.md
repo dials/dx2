@@ -6,8 +6,9 @@
 - Dependencies:
     - HDF5, gemmi, [Eigen](https://eigen.tuxfamily.org/),
       [nlohmann/json](https://github.com/nlohmann/json),
-      [{fmt}](https://github.com/fmtlib/fmt), LZ4 (Required, found via
-      `find_package` or pkg-config)
+      [{fmt}](https://github.com/fmtlib/fmt), LZ4 (Required; LZ4 is
+      found by the shipped `FindLZ4` module unless the parent project
+      already provides an `LZ4::LZ4` target)
     - zstd (Optional, enables the bitshuffle+zstd filter variant)
     - [mdspan](https://github.com/kokkos/mdspan),
       [bitshuffle](https://github.com/kiyo-masui/bitshuffle),

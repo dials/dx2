@@ -40,7 +40,7 @@ target_link_libraries(
     gemmi::gemmi_cpp
     std::mdspan
     PRIVATE
-    PkgConfig::LZ4
+    LZ4::LZ4
 )
 
 target_include_directories(

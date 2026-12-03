@@ -17,4 +17,3 @@ dependencies:
   - eigen=5.0.1
   - lz4-c=1.10.0
   - zstd=1.5.7
-  - pkg-config=0.29.2

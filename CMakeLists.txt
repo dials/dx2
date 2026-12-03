@@ -6,9 +6,11 @@ set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+# The find modules are needed whether or not dx2 is the root project.
+list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake/Modules")
+
 # Global build-configuration features apply only when dx2 is the root project.
 if(PROJECT_IS_TOP_LEVEL)
-    set(CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} "${CMAKE_SOURCE_DIR}/cmake/Modules")
     include(SetDefaultBuildRelWithDebInfo)
     include(AlwaysColourCompilation)
     include(CheckCondaPins)
@@ -27,9 +29,12 @@ find_package(nlohmann_json 3.11.3 REQUIRED)
 find_package(fmt 11.0 REQUIRED)
 find_package(Eigen3 REQUIRED)
 
+# A parent project that has already made LZ4::LZ4 is left alone; otherwise
+# the shipped FindLZ4 module locates the header and library.
+if(NOT TARGET LZ4::LZ4)
+    find_package(LZ4 REQUIRED)
+endif()
 # zstd is optional and enables the bitshuffle+zstd variant.
-find_package(PkgConfig REQUIRED)
-pkg_check_modules(LZ4 REQUIRED IMPORTED_TARGET liblz4)
 find_package(zstd CONFIG QUIET)
 
 set(FETCHCONTENT_QUIET OFF)
@@ -121,5 +126,6 @@ install(
     FILES
     ${CMAKE_CURRENT_BINARY_DIR}/DX2Config.cmake
     ${CMAKE_CURRENT_BINARY_DIR}/DX2ConfigVersion.cmake
+    ${CMAKE_CURRENT_SOURCE_DIR}/cmake/Modules/FindLZ4.cmake
     DESTINATION ${DX2_INSTALL_CMAKEDIR}
 )
