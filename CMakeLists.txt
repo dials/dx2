@@ -95,49 +95,48 @@ endif()
 
 # #######################################################################
 # Installation
-if(NOT DX2_INSTALL)
-    return()
+if(DX2_INSTALL)
+    set(DX2_INSTALL_CMAKEDIR ${CMAKE_INSTALL_LIBDIR}/cmake/DX2)
+
+    install(
+        TARGETS dx2
+        EXPORT DX2Targets
+        LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+        ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+        RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+        COMPONENT Runtime
+    )
+
+    install(
+        DIRECTORY include/dx2/
+        DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/dx2
+        COMPONENT Runtime
+        FILES_MATCHING PATTERN "*.hpp"
+    )
+
+    install(
+        EXPORT DX2Targets
+        FILE DX2Targets.cmake
+        NAMESPACE dx2::
+        DESTINATION ${DX2_INSTALL_CMAKEDIR}
+    )
+
+    include(CMakePackageConfigHelpers)
+    configure_package_config_file(
+        ${CMAKE_CURRENT_SOURCE_DIR}/Config.cmake.in
+        "${CMAKE_CURRENT_BINARY_DIR}/DX2Config.cmake"
+        INSTALL_DESTINATION ${DX2_INSTALL_CMAKEDIR}
+    )
+    write_basic_package_version_file(
+        "${CMAKE_CURRENT_BINARY_DIR}/DX2ConfigVersion.cmake"
+        VERSION "${PROJECT_VERSION}"
+        COMPATIBILITY AnyNewerVersion
+    )
+    install(
+        FILES
+        ${CMAKE_CURRENT_BINARY_DIR}/DX2Config.cmake
+        ${CMAKE_CURRENT_BINARY_DIR}/DX2ConfigVersion.cmake
+        ${CMAKE_CURRENT_SOURCE_DIR}/cmake/Modules/FindLZ4.cmake
+        DESTINATION ${DX2_INSTALL_CMAKEDIR}
+    )
 endif()
-set(DX2_INSTALL_CMAKEDIR ${CMAKE_INSTALL_LIBDIR}/cmake/DX2)
-
-install(
-    TARGETS dx2
-    EXPORT DX2Targets
-    LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
-    ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
-    RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
-    COMPONENT Runtime
-)
-
-install(
-    DIRECTORY include/dx2/
-    DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/dx2
-    COMPONENT Runtime
-    FILES_MATCHING PATTERN "*.hpp"
-)
-
-install(
-    EXPORT DX2Targets
-    FILE DX2Targets.cmake
-    NAMESPACE dx2::
-    DESTINATION ${DX2_INSTALL_CMAKEDIR}
-)
-
-include(CMakePackageConfigHelpers)
-configure_package_config_file(
-    ${CMAKE_CURRENT_SOURCE_DIR}/Config.cmake.in
-    "${CMAKE_CURRENT_BINARY_DIR}/DX2Config.cmake"
-    INSTALL_DESTINATION ${DX2_INSTALL_CMAKEDIR}
-)
-write_basic_package_version_file(
-    "${CMAKE_CURRENT_BINARY_DIR}/DX2ConfigVersion.cmake"
-    VERSION "${PROJECT_VERSION}"
-    COMPATIBILITY AnyNewerVersion
-)
-install(
-    FILES
-    ${CMAKE_CURRENT_BINARY_DIR}/DX2Config.cmake
-    ${CMAKE_CURRENT_BINARY_DIR}/DX2ConfigVersion.cmake
-    ${CMAKE_CURRENT_SOURCE_DIR}/cmake/Modules/FindLZ4.cmake
-    DESTINATION ${DX2_INSTALL_CMAKEDIR}
-)
