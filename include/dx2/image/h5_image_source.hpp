@@ -57,13 +57,13 @@
  * with a missing file, carry no shape or count and are errors.
  *
  * One handle per file and dataset is shared by every thread. The HDF5
- * library used here is built thread-safe, so each call is serialised by
- * its global lock; the only lock added here guards a source's lazy open
- * and refresh, and the decode step of read_frame_into runs outside the
- * library entirely. Frames whose chunk has not been written report no
- * chunk_info, as do frames a segment promises beyond its source's current
- * extent. frame_available agrees with chunk_info where a frame is one
- * chunk and otherwise answers from the extent, since a contiguous or
+ * library must be built thread-safe, which the constructor checks, so
+ * that each call is serialised by its global lock; the only lock added here
+ * guards a source's lazy open and refresh, and the decode step of
+ * read_frame_into runs outside the library entirely. Frames whose chunk has not
+ * been written report no chunk_info, as do frames a segment promises beyond its
+ * source's current extent. frame_available agrees with chunk_info where a frame
+ * is one chunk and otherwise answers from the extent, since a contiguous or
  * multi-frame-chunk layout has no chunk to name for a readable frame. In
  * SWMR mode a frame that is not there triggers H5Drefresh on its source,
  * at most once per refresh_min_interval however many threads ask, before
@@ -108,6 +108,9 @@ public:
     /// Directory tried for relative source file names after the
     /// environment variables and before the master's directory.
     std::optional<std::filesystem::path> vds_prefix;
+    /// Every call on this source comes from one thread, so an HDF5 built
+    /// without its global lock is acceptable.
+    bool single_threaded = false;
   };
 
   /// A real dataset the frames are read from, as the caller sees it.
@@ -124,6 +127,9 @@ public:
 
   /**
    * @param path The NeXus master file.
+   * @throws std::runtime_error if the HDF5 library is not thread-safe and
+   * single_threaded is not set, since reads from several threads would
+   * then corrupt the library's state silently.
    * @throws std::runtime_error if the master, a source file or a source
    * dataset cannot be opened, no source file exists yet, or a source is
    * not {frames, slow, fast} of the same shape and type as the others.

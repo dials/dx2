@@ -90,6 +90,18 @@ size_t frame_extent(hid_t dataset) {
 
 H5ImageSource::H5ImageSource(const fs::path &path, Options options)
     : path_(path), options_(std::move(options)) {
+  // Nothing here locks around the library, so concurrent reads are only
+  // sound when the library serialises them itself.
+  hbool_t threadsafe = false;
+  if (H5is_library_threadsafe(&threadsafe) < 0) {
+    throw std::runtime_error("cannot query whether HDF5 is thread-safe");
+  }
+  if (!threadsafe && !options_.single_threaded) {
+    throw std::runtime_error(
+        "this HDF5 library is not thread-safe; use a build configured with "
+        "--enable-threadsafe (the conda-forge hdf5 package is), or set "
+        "Options::single_threaded to read from one thread only");
+  }
   unsigned flags = H5F_ACC_RDONLY;
   if (options_.swmr) {
     flags |= H5F_ACC_SWMR_READ;
