@@ -30,6 +30,10 @@ You can then build with `make`, and run a test with `./tests/test_crystal`.
 - `DX2_BUILD_TESTS` (default ON when dx2 is the top-level project, OFF
   when embedded with `add_subdirectory` or FetchContent). Controls the
   test suite and the GoogleTest download.
+- `DX2_INSTALL` (same default). Generates the install rules for the
+  library, headers and CMake package; off, an embedding project's
+  install carries nothing of dx2's. An embedded dx2 also follows the
+  parent's `BUILD_SHARED_LIBS` rather than setting its own.
 - `DX2_BITSHUFFLE_SIMD_FLAGS` (default empty). Extra compile flags for
   the bitshuffle decoder, which picks its SIMD kernels from the
   compiler's predefined macros. Empty gives the portable baseline (SSE2

@@ -9,15 +9,18 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 # The find modules are needed whether or not dx2 is the root project.
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake/Modules")
 
-# Global build-configuration features apply only when dx2 is the root project.
+# Global build-configuration features apply only when dx2 is the root
+# project. As a subproject dx2 follows the parent's library type, since
+# seeding BUILD_SHARED_LIBS here would flip the parent's own libraries too.
 if(PROJECT_IS_TOP_LEVEL)
     include(SetDefaultBuildRelWithDebInfo)
     include(AlwaysColourCompilation)
     include(CheckCondaPins)
+    option(BUILD_SHARED_LIBS "Build using shared libraries" ON)
 endif()
 
-option(BUILD_SHARED_LIBS "Build using shared libraries" ON)
 option(DX2_BUILD_TESTS "Build the dx2 test suite" ${PROJECT_IS_TOP_LEVEL})
+option(DX2_INSTALL "Generate the install rules for dx2" ${PROJECT_IS_TOP_LEVEL})
 
 include(GNUInstallDirs)
 
@@ -41,13 +44,19 @@ set(FETCHCONTENT_QUIET OFF)
 include(FetchContent)
 
 # A fetched mdspan installs its headers and package alongside dx2, which the
-# installed dx2 headers include.
+# installed dx2 headers include; when dx2 does not install, neither does it.
 find_package(mdspan QUIET)
 if(NOT mdspan_FOUND AND NOT TARGET std::mdspan)
+    if(DX2_INSTALL)
+        set(DX2_MDSPAN_EXCLUDE "")
+    else()
+        set(DX2_MDSPAN_EXCLUDE EXCLUDE_FROM_ALL)
+    endif()
     FetchContent_Declare(
         mdspan
         GIT_REPOSITORY https://github.com/kokkos/mdspan
         GIT_TAG mdspan-0.6.0
+        ${DX2_MDSPAN_EXCLUDE}
     )
     FetchContent_MakeAvailable(mdspan)
 endif()
@@ -86,6 +95,9 @@ endif()
 
 # #######################################################################
 # Installation
+if(NOT DX2_INSTALL)
+    return()
+endif()
 set(DX2_INSTALL_CMAKEDIR ${CMAKE_INSTALL_LIBDIR}/cmake/DX2)
 
 install(
