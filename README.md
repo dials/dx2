@@ -13,7 +13,10 @@
     - [mdspan](https://github.com/kokkos/mdspan),
       [bitshuffle](https://github.com/kiyo-masui/bitshuffle),
       [GoogleTest](https://github.com/google/googletest) (downloaded if
-      missing; bitshuffle is always downloaded)
+      missing; bitshuffle is always downloaded and compiled into dx2, as
+      no package ships it as a library. Set
+      `FETCHCONTENT_SOURCE_DIR_BITSHUFFLE=/path` to build from a local
+      checkout instead)
 
 ```
 mkdir build
