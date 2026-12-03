@@ -879,6 +879,57 @@ TEST(H5ImageSwmrTest, AwaitedSourceFileGivesNoChunkUntilItAppears) {
   expect_frames(source, {0, 1, 2, 3}, "after the second file appeared");
 }
 
+// A master written before any data file: the virtual dataset alone gives
+// the shape, type and frame count, so a SWMR open succeeds with nothing
+// available, and the first file to appear fixes the pipeline.
+TEST(H5ImageSwmrTest, VirtualDatasetOpensBeforeAnySourceExists) {
+  using namespace std::chrono_literals;
+  const auto dir = scratch_dir() / "swmr_no_sources";
+  std::filesystem::create_directories(dir);
+  const auto master = dir / "master.h5";
+  {
+    h5utils::H5File file = create_master(master);
+    add_vds(file,
+            {{"data_a.h5", "/entry/data/data", 0, 0, 2},
+             {"data_b.h5", "/entry/data/data", 2, 0, 2}},
+            4);
+  }
+  EXPECT_THROW(H5ImageSource plain(master), std::runtime_error)
+      << "missing sources without SWMR must be an error";
+
+  H5ImageSource::Options options;
+  options.swmr = true;
+  H5ImageSource source(master, options);
+  EXPECT_EQ(source.shape(), (FrameShape{SLOW, FAST}))
+      << "shape must come from the virtual dataset";
+  EXPECT_EQ(source.pixel_type(), PixelType::UInt16)
+      << "pixel type must come from the virtual dataset";
+  EXPECT_EQ(source.num_frames(), 4u) << "count must come from the mapping";
+  EXPECT_FALSE(source.frame_available(0)) << "frame 0 available with no file";
+  EXPECT_TRUE(source.filters().stages.empty())
+      << "the pipeline is unknown until a source exists";
+  EXPECT_FALSE(source.supports_raw_chunks())
+      << "raw chunks offered before any source exists";
+  EXPECT_FALSE(source.wait_for_frame(0, 20ms, {}, 5ms))
+      << "wait_for_frame returned before any file existed";
+
+  write_data_file(dir / "data_a.h5", {0, 1}, Compression::BitshuffleLZ4);
+  EXPECT_TRUE(source.frame_available(0)) << "frame 0 missing after its file";
+  EXPECT_EQ(source.compression(), Compression::BitshuffleLZ4)
+      << "the first source did not fix the pipeline";
+  EXPECT_TRUE(source.supports_raw_chunks())
+      << "raw chunks not offered once a one-chunk-per-frame source exists";
+  EXPECT_FALSE(source.frame_available(2)) << "frame 2 reported before its file";
+  EXPECT_EQ(to_vector(as_pixels<Pixel>(source.read_frame(1))),
+            expected_pixels<Pixel>(1))
+      << "frame 1 differs after the first file appeared";
+  EXPECT_THROW(source.read_frame(2), std::runtime_error)
+      << "reading a frame of the missing file must throw";
+
+  write_data_file(dir / "data_b.h5", {2, 3}, Compression::BitshuffleLZ4);
+  expect_frames(source, {0, 1, 2, 3}, "after both files appeared");
+}
+
 // A source that appears late with a different image size cannot be
 // checked at open, so the request that opens it throws instead.
 TEST(H5ImageSwmrTest, LateSourceWithADifferentShapeIsRefusedWhenItAppears) {

@@ -48,7 +48,13 @@
  * up to. At least one source must exist at open, because the shape, pixel
  * type and filter pipeline are taken from it; a source opened later must
  * match it, and must offer raw chunks if the others do, or the request
- * that opened it throws.
+ * that opened it throws. A virtual dataset whose source files are all
+ * still to come opens in SWMR mode on the mapping alone: shape, pixel
+ * type and frame count are the virtual dataset's, while the filter
+ * pipeline lives in the source files, so filters() is empty and no raw
+ * chunks are offered until the first source appears and fixes both. A
+ * plain dataset behind a link to a missing file, and a numbered layout
+ * with a missing file, carry no shape or count and are errors.
  *
  * One handle per file and dataset is shared by every thread. The HDF5
  * library used here is built thread-safe, so each call is serialised by
@@ -128,11 +134,9 @@ public:
   size_t num_frames() const override;
   FrameShape shape() const override { return shape_; }
   PixelType pixel_type() const override { return pixel_type_; }
-  const FilterPipeline &filters() const override {
-    return sources_[reference_]->filters;
-  }
+  const FilterPipeline &filters() const override;
   Compression compression() const override { return filters().summary(); }
-  bool supports_raw_chunks() const override { return raw_chunks_; }
+  bool supports_raw_chunks() const override { return raw_chunks_.load(); }
   size_t max_raw_chunk_bytes() const override;
 
   std::optional<ChunkInfo> chunk_info(size_t frame) override;
@@ -197,6 +201,8 @@ private:
   void open_dataset(Source &source);
   void open_direct(Source &source);
   void check_matches_reference(const Source &source) const;
+  void take_shape_from(hid_t dataset);
+  void adopt_reference(size_t index);
   bool ensure_open(Source &source);
   void refresh(Source &source);
   size_t segment_frames(const Segment &segment) const;
@@ -210,10 +216,13 @@ private:
   h5utils::H5File master_;
   std::vector<std::unique_ptr<Source>> sources_;
   std::vector<Segment> segments_;
-  size_t reference_ = 0;
+  /// The first source to open sets the pipeline and whether raw chunks
+  /// are offered; -1 until one has. Claimed under reference_mutex_.
+  std::atomic<ptrdiff_t> reference_{-1};
+  std::mutex reference_mutex_;
   FrameShape shape_{};
   PixelType pixel_type_{};
-  bool raw_chunks_ = false;
+  std::atomic<bool> raw_chunks_{false};
 };
 
 inline H5ImageSource::H5ImageSource(const std::filesystem::path &path)

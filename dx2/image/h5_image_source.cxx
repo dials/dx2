@@ -100,36 +100,43 @@ H5ImageSource::H5ImageSource(const fs::path &path, Options options)
   }
   discover_layout();
 
-  // The first source that exists sets the shape, type and pipeline every
-  // other source, now or later, has to match.
-  const auto reference = std::find_if(
-      sources_.begin(), sources_.end(),
-      [](const std::unique_ptr<Source> &s) { return s->open.load(); });
-  if (reference == sources_.end()) {
-    throw std::runtime_error(fmt::format(
-        "no source file of {} in {} exists yet", options_.dataset_path, path_));
-  }
-  reference_ = static_cast<size_t>(reference - sources_.begin());
-  const Source &first = **reference;
-  {
-    H5Space space(H5Dget_space(first.dataset_handle));
-    hsize_t dims[3] = {};
-    H5Sget_simple_extent_dims(space, dims, nullptr);
-    shape_ = {dims[1], dims[2]};
-  }
-  pixel_type_ = pixel_type_from_h5(first.dataset_handle);
-
-  // Raw chunks need every source open now to offer them; one opened later
-  // is held to the same standard when it opens.
-  raw_chunks_ = true;
-  for (const std::unique_ptr<Source> &source : sources_) {
-    if (!source->open.load()) {
+  // The first open source fixes the pipeline and whether raw chunks are
+  // offered; every other source, now or later, has to match it. With no
+  // source open yet the virtual dataset has supplied shape and type, and
+  // the first source to appear takes the role then.
+  for (size_t i = 0; i < sources_.size(); ++i) {
+    if (!sources_[i]->open.load()) {
       continue;
     }
-    check_matches_reference(*source);
-    raw_chunks_ = raw_chunks_ && source->one_chunk_per_frame &&
-                  source->decoder.has_value();
+    if (reference_.load() < 0) {
+      adopt_reference(i);
+      continue;
+    }
+    check_matches_reference(*sources_[i]);
+    if (!(sources_[i]->one_chunk_per_frame && sources_[i]->decoder)) {
+      raw_chunks_.store(false);
+    }
   }
+}
+
+const FilterPipeline &H5ImageSource::filters() const {
+  static const FilterPipeline unknown{};
+  const ptrdiff_t reference = reference_.load(std::memory_order_acquire);
+  return reference < 0 ? unknown : sources_[reference]->filters;
+}
+
+void H5ImageSource::take_shape_from(hid_t dataset) {
+  H5Space space(H5Dget_space(dataset));
+  hsize_t dims[3] = {};
+  H5Sget_simple_extent_dims(space, dims, nullptr);
+  shape_ = {dims[1], dims[2]};
+  pixel_type_ = pixel_type_from_h5(dataset);
+}
+
+void H5ImageSource::adopt_reference(size_t index) {
+  const Source &source = *sources_[index];
+  raw_chunks_.store(source.one_chunk_per_frame && source.decoder.has_value());
+  reference_.store(static_cast<ptrdiff_t>(index), std::memory_order_release);
 }
 
 void H5ImageSource::discover_layout() {
@@ -149,22 +156,20 @@ void H5ImageSource::discover_layout() {
       h5link::LinkKind::External, options_.vds_prefix, path_);
   const h5link::ResolvedLink target =
       h5link::resolve_link(master_, path_, options_.dataset_path, prefixes);
-  if (!target.file_exists && !options_.swmr) {
+  // Without the dataset there is nothing to say what shape its frames
+  // will be, so a link to a missing file cannot be awaited.
+  if (!target.file_exists) {
     throw std::runtime_error(fmt::format("{} in {} points at {}, which does "
                                          "not exist",
                                          options_.dataset_path, path_,
                                          target.file));
   }
-  const size_t index =
-      add_source(target.file, target.object_path, target.file_exists);
-  if (!target.file_exists) {
-    // A plain dataset awaited in SWMR mode; its layout is checked when it
-    // appears.
-    segments_.push_back({0, 0, index, 0, true});
-    return;
-  }
+  const size_t index = add_source(target.file, target.object_path, true);
   const hid_t dataset = sources_[index]->dataset_handle;
   const fs::path dataset_file = sources_[index]->file;
+  // The dataset reached from the master, virtual or not, fixes the shape
+  // and type every source must match.
+  take_shape_from(dataset);
   H5Plist dcpl(H5Dget_create_plist(dataset));
   if (H5Pget_layout(dcpl) == H5D_VIRTUAL) {
     // The virtual dataset is replaced by its sources when every mapping
@@ -315,6 +320,11 @@ void H5ImageSource::add_numbered_datasets() {
                       path_, target.file));
     }
     const size_t index = add_source(target.file, target.object_path, true);
+    // With no dataset in the master, the first numbered file sets the
+    // shape and type.
+    if (segments_.empty()) {
+      take_shape_from(sources_[index]->dataset_handle);
+    }
     const size_t frames = sources_[index]->num_frames.load();
     segments_.push_back({next_frame, frames, index, 0, false});
     next_frame += frames;
@@ -414,20 +424,24 @@ H5ImageSource::Source::~Source() {
 }
 
 void H5ImageSource::check_matches_reference(const Source &source) const {
-  const Source &first = *sources_[reference_];
   H5Space space(H5Dget_space(source.dataset_handle));
   hsize_t dims[3] = {};
   H5Sget_simple_extent_dims(space, dims, nullptr);
   if (dims[1] != shape_[0] || dims[2] != shape_[1]) {
     throw std::runtime_error(fmt::format(
         "{} in {} is {}x{}, {} in {} is {}x{}", source.dataset, source.file,
-        dims[1], dims[2], first.dataset, first.file, shape_[0], shape_[1]));
+        dims[1], dims[2], options_.dataset_path, path_, shape_[0], shape_[1]));
   }
   if (pixel_type_from_h5(source.dataset_handle) != pixel_type_) {
     throw std::runtime_error(
         fmt::format("{} in {} has a different pixel type from {} in {}",
-                    source.dataset, source.file, first.dataset, first.file));
+                    source.dataset, source.file, options_.dataset_path, path_));
   }
+  const ptrdiff_t reference = reference_.load(std::memory_order_acquire);
+  if (reference < 0) {
+    return;
+  }
+  const Source &first = *sources_[reference];
   if (source.filters.summary() != first.filters.summary()) {
     throw std::runtime_error(fmt::format(
         "{} in {} is {} compressed, {} in {} is {}", source.dataset,
@@ -456,7 +470,20 @@ bool H5ImageSource::ensure_open(Source &source) {
   }
   open_dataset(source);
   check_matches_reference(source);
-  if (raw_chunks_ && !(source.one_chunk_per_frame && source.decoder)) {
+  // The first source to appear sets the pipeline for the rest; two
+  // appearing at once settle who is first under the reference mutex.
+  {
+    std::lock_guard reference_lock(reference_mutex_);
+    if (reference_.load() < 0) {
+      const auto it = std::find_if(
+          sources_.begin(), sources_.end(),
+          [&](const std::unique_ptr<Source> &s) { return s.get() == &source; });
+      adopt_reference(static_cast<size_t>(it - sources_.begin()));
+      source.open.store(true, std::memory_order_release);
+      return true;
+    }
+  }
+  if (raw_chunks_.load() && !(source.one_chunk_per_frame && source.decoder)) {
     throw std::runtime_error(
         fmt::format("{} in {} does not offer raw chunks like the other "
                     "sources of {}",
@@ -613,7 +640,7 @@ bool H5ImageSource::frame_available(size_t frame) {
 }
 
 RawChunk H5ImageSource::read_raw_chunk(size_t frame, std::span<std::byte> dst) {
-  if (!raw_chunks_) {
+  if (!raw_chunks_.load()) {
     throw std::runtime_error(fmt::format(
         "{} in {} does not offer raw chunks ({} compression)",
         options_.dataset_path, path_, compression_name(compression())));
@@ -669,7 +696,7 @@ void H5ImageSource::read_frame_into(size_t frame, FrameView dst) {
                     dst.fast(), pixel_type_name(dst.type()), shape_[0],
                     shape_[1], pixel_type_name(pixel_type_)));
   }
-  if (!raw_chunks_) {
+  if (!raw_chunks_.load()) {
     read_frame_hyperslab(locate_open(frame), dst);
     return;
   }
