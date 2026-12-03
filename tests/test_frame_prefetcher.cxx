@@ -128,10 +128,17 @@ TEST(FramePrefetcherTest, RawPayloadDecodesToTheWrittenFrame) {
   const dx2::ChunkDecoder decoder(source.filters(), source.pixel_type(),
                                   SLOW * FAST);
   size_t count = 0;
-  while (const auto item = prefetcher.next()) {
+  while (auto item = prefetcher.next()) {
     ASSERT_EQ(item->frame.size_bytes(), item->info.stored_bytes)
         << "the chunk does not span the stored bytes";
     EXPECT_EQ(item->header_bytes, 12u) << "bitshuffle header not reported";
+    const dx2::RawChunk raw = item->raw();
+    ASSERT_TRUE(raw.container_header()) << "the raw view has no header";
+    EXPECT_EQ(raw.container_header()->uncompressed_bytes,
+              SLOW * FAST * sizeof(Pixel))
+        << "the container header does not describe the frame";
+    EXPECT_EQ(raw.payload().size(), raw.bytes.size() - 12)
+        << "payload does not skip the header";
     std::vector<Pixel> pixels(SLOW * FAST);
     decoder.decode(item->frame.bytes(), item->info.filter_mask,
                    std::as_writable_bytes(std::span(pixels)));

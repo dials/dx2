@@ -11,7 +11,7 @@ bool ImageSource::wait_for_frame(size_t frame,
   using clock = std::chrono::steady_clock;
   const auto deadline = clock::now() + timeout;
   while (true) {
-    if (chunk_info(frame)) {
+    if (frame_available(frame)) {
       return true;
     }
     const auto now = clock::now();

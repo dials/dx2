@@ -318,22 +318,25 @@ Goniometer read_goniometer(hid_t master) {
     throw std::runtime_error(fmt::format("{} is missing", omega_path));
   }
   // The rotation axis is the omega dataset's vector attribute, in McStas
-  // coordinates; the first angle is the goniometer setting for the scan.
-  std::array<double, 3> axis{1.0, 0.0, 0.0};
+  // coordinates. Without one the axis is imgCIF +x, the DLS convention,
+  // and takes no mapping. The first angle is the goniometer setting.
+  Vector3d axis{1.0, 0.0, 0.0};
   if (H5Aexists(*dataset, "vector") > 0) {
     H5Attr attr(H5Aopen(*dataset, "vector", H5P_DEFAULT));
     H5Space space(H5Aget_space(attr));
+    std::array<double, 3> mcstas{};
     if (H5Sget_simple_extent_npoints(space) != 3 ||
-        H5Aread(attr, H5T_NATIVE_DOUBLE, axis.data()) < 0) {
+        H5Aread(attr, H5T_NATIVE_DOUBLE, mcstas.data()) < 0) {
       throw std::runtime_error(fmt::format(
           "{} has a vector attribute that is not three numbers", omega_path));
     }
+    axis = mcstas_to_imgcif(mcstas);
   }
   Quantity omega = read_required(master, omega_path);
   double angle = omega.values.empty()
                      ? 0.0
                      : omega.values.front() * degrees_per_unit(omega);
-  return Goniometer({mcstas_to_imgcif(axis)}, {angle}, {"omega"}, 0);
+  return Goniometer({axis}, {angle}, {"omega"}, 0);
 }
 
 std::optional<Frame> read_pixel_mask(hid_t master) {

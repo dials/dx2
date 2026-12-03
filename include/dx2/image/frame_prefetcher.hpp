@@ -64,6 +64,10 @@ public:
     ChunkInfo info;
     Frame frame;
     size_t header_bytes = 0;
+
+    /// The stored chunk of a Payload::Raw item as a RawChunk, so its
+    /// payload and container header are reachable.
+    RawChunk raw() { return RawChunk{frame.bytes(), info, header_bytes}; }
   };
 
   /**

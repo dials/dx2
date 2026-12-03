@@ -596,6 +596,22 @@ std::optional<ChunkInfo> H5ImageSource::chunk_info(size_t frame) {
   return info;
 }
 
+bool H5ImageSource::frame_available(size_t frame) {
+  const std::optional<Located> at = locate(frame);
+  if (!at || !ensure_open(at->source)) {
+    return false;
+  }
+  if (at->source.one_chunk_per_frame) {
+    return chunk_info(frame).has_value();
+  }
+  // Without a chunk to ask about, the frame is readable once the extent
+  // covers it; SWMR promises a consistent extent at each writer flush.
+  if (at->local >= at->source.num_frames.load() && options_.swmr) {
+    refresh(at->source);
+  }
+  return at->local < at->source.num_frames.load();
+}
+
 RawChunk H5ImageSource::read_raw_chunk(size_t frame, std::span<std::byte> dst) {
   if (!raw_chunks_) {
     throw std::runtime_error(fmt::format(

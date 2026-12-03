@@ -89,6 +89,7 @@ struct MasterOptions {
   size_t modules = 1;
   size_t num_angles = NUM_ANGLES;
   bool omega_increment_set = false;
+  bool omega_vector = true;
 };
 
 constexpr double PIXEL_SIZE_MM = 0.075;
@@ -181,7 +182,9 @@ std::filesystem::path write_master(const std::string &name,
     angles[i] = OMEGA_START + i * OMEGA_STEP;
   }
   write_values(sample_omega, "omega", angles, "deg",
-               std::array<double, 3>{-1.0, 0.0, 0.0});
+               options.omega_vector
+                   ? std::optional(std::array<double, 3>{-1.0, 0.0, 0.0})
+                   : std::nullopt);
   if (options.omega_increment_set) {
     write_scalar(sample_omega, "omega_increment_set", 2 * OMEGA_STEP, "deg");
   }
@@ -330,6 +333,17 @@ TEST(NxmxTest, GoniometerAxisIsMappedFromMcStasToImgCif) {
   EXPECT_DOUBLE_EQ(axis[0], 1.0) << "McStas -x must map to imgCIF +x";
   EXPECT_DOUBLE_EQ(axis[1], 0.0) << "y must be unchanged";
   EXPECT_DOUBLE_EQ(axis[2], 0.0) << "z must be unchanged for this axis";
+}
+
+// Without a vector attribute the axis defaults to imgCIF +x directly; the
+// default is already in dx2's frame and must not go through the mapping.
+TEST(NxmxTest, GoniometerWithoutAVectorDefaultsToImgCifPlusX) {
+  auto master = open_master(
+      write_master("goniometer_no_vector", {.omega_vector = false}));
+  Vector3d axis = dx2::nxmx::read_goniometer(master).get_rotation_axis();
+  EXPECT_DOUBLE_EQ(axis[0], 1.0) << "the default axis must be imgCIF +x";
+  EXPECT_DOUBLE_EQ(axis[1], 0.0) << "y must be zero";
+  EXPECT_DOUBLE_EQ(axis[2], 0.0) << "z must be zero";
 }
 
 // The mask behind the external link is read in its stored type with the

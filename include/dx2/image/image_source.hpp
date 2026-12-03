@@ -89,6 +89,18 @@ public:
   virtual std::optional<ChunkInfo> chunk_info(size_t frame) = 0;
 
   /**
+   * @brief Whether a frame can be read now. One probe; never blocks.
+   *
+   * A source that stores one chunk per frame has a chunk exactly when
+   * the frame is readable, so the default asks chunk_info. A source
+   * without that layout has no chunk to point at for a readable frame
+   * and must answer from its extent instead.
+   */
+  virtual bool frame_available(size_t frame) {
+    return chunk_info(frame).has_value();
+  }
+
+  /**
    * @brief Reads a frame's stored chunk into dst.
    * @param dst At least the chunk's stored_bytes; max_raw_chunk_bytes()
    * always suffices.
@@ -118,7 +130,7 @@ public:
   }
 
   /**
-   * @brief Polls chunk_info until the frame is readable.
+   * @brief Polls frame_available until the frame is readable.
    *
    * @param timeout Total time to wait before giving up.
    * @param stop Ends the wait early.

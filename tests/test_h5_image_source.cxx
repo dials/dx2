@@ -226,6 +226,9 @@ TEST(H5ImageSourceTest, UnwrittenFrameHasNoChunkInfo) {
   EXPECT_FALSE(source.chunk_info(2)) << "Unwritten frame 2 has a chunk";
   EXPECT_FALSE(source.chunk_info(NUM_FRAMES))
       << "A frame beyond the extent has a chunk";
+  EXPECT_TRUE(source.frame_available(1)) << "Written frame 1 is unavailable";
+  EXPECT_FALSE(source.frame_available(2))
+      << "An unwritten chunk counts as an available frame";
   std::vector<std::byte> buffer(source.max_raw_chunk_bytes());
   EXPECT_THROW(source.read_raw_chunk(2, buffer), std::runtime_error)
       << "Reading an unwritten chunk did not throw";
@@ -287,7 +290,8 @@ TEST(H5ImageSourceTest, UnfilteredChunksAreOfferedRawWithoutAHeader) {
 }
 
 // A contiguous dataset has no chunks to offer raw or to pread, so frames
-// come through H5Dread.
+// come through H5Dread, and availability comes from the extent since
+// there is no chunk to ask about.
 TEST(H5ImageSourceTest, ContiguousDatasetFallsBackToHyperslabReads) {
   const auto fixture = write_fixture<uint16_t>("contiguous", Compression::None,
                                                NUM_FRAMES, false);
@@ -297,6 +301,12 @@ TEST(H5ImageSourceTest, ContiguousDatasetFallsBackToHyperslabReads) {
   EXPECT_FALSE(source.sources().front().direct_io)
       << "A contiguous dataset cannot offer pread";
   EXPECT_FALSE(source.chunk_info(0)) << "A contiguous dataset has no chunks";
+  EXPECT_TRUE(source.frame_available(0))
+      << "A frame within a contiguous extent is unavailable";
+  EXPECT_TRUE(source.wait_for_frame(0, std::chrono::milliseconds(0)))
+      << "wait_for_frame on a contiguous dataset does not return at once";
+  EXPECT_FALSE(source.frame_available(NUM_FRAMES))
+      << "A frame beyond a contiguous extent is available";
   std::vector<std::byte> buffer(source.max_raw_chunk_bytes());
   EXPECT_THROW(source.read_raw_chunk(0, buffer), std::runtime_error)
       << "read_raw_chunk on a contiguous dataset did not throw";

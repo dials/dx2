@@ -25,6 +25,7 @@ add_library(
     nxmx.cxx
 )
 add_library(dx2::dx2 ALIAS dx2)
+target_compile_features(dx2 PUBLIC cxx_std_20)
 
 # A static dx2 is linked into Python extension modules downstream.
 set_target_properties(dx2 PROPERTIES POSITION_INDEPENDENT_CODE ON)

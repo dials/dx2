@@ -56,10 +56,13 @@
  * and refresh, and the decode step of read_frame_into runs outside the
  * library entirely. Frames whose chunk has not been written report no
  * chunk_info, as do frames a segment promises beyond its source's current
- * extent. In SWMR mode a frame that is not there triggers H5Drefresh on
- * its source, at most once per refresh_min_interval however many threads
- * ask, before the chunk is queried again, so a growing dataset is
- * followed and N pollers cost one refresh per interval. num_frames
+ * extent. frame_available agrees with chunk_info where a frame is one
+ * chunk and otherwise answers from the extent, since a contiguous or
+ * multi-frame-chunk layout has no chunk to name for a readable frame. In
+ * SWMR mode a frame that is not there triggers H5Drefresh on its source,
+ * at most once per refresh_min_interval however many threads ask, before
+ * the chunk or extent is queried again, so a growing dataset is followed
+ * and N pollers cost one refresh per interval. num_frames
  * follows the source extents as last refreshed: a plain dataset and an
  * unlimited virtual mapping take their count from the source, while a
  * fixed mapping and a numbered file keep the count found at open. HDF5
@@ -133,11 +136,17 @@ public:
   size_t max_raw_chunk_bytes() const override;
 
   std::optional<ChunkInfo> chunk_info(size_t frame) override;
+  bool frame_available(size_t frame) override;
   RawChunk read_raw_chunk(size_t frame, std::span<std::byte> dst) override;
   void read_frame_into(size_t frame, FrameView dst) override;
 
   const std::filesystem::path &path() const { return path_; }
   const Options &options() const { return options_; }
+  /// The open master file, borrowed for as long as this source lives. It
+  /// is the handle to read the file's metadata through, since HDF5 shares
+  /// one file object per process and a second open with a different SWMR
+  /// flag fails.
+  hid_t master() const { return master_; }
   /// The datasets frames are read from, in order of first use.
   std::vector<SourceInfo> sources() const;
 
