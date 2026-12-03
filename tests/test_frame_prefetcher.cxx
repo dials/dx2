@@ -244,3 +244,54 @@ TEST(FramePrefetcherTest, ImpossibleOptionsAreRefused) {
                std::invalid_argument)
       << "zero workers must be refused";
 }
+
+namespace {
+
+/// A source that is not an HDF5 dataset: frames are generated on demand
+/// and only the pure virtuals are implemented.
+class SyntheticSource : public dx2::ImageSource {
+public:
+  size_t num_frames() const override { return NUM_FRAMES; }
+  dx2::FrameShape shape() const override { return {SLOW, FAST}; }
+  dx2::PixelType pixel_type() const override { return dx2::PixelType::UInt16; }
+  bool supports_raw_chunks() const override { return false; }
+  size_t max_raw_chunk_bytes() const override { return frame_bytes(); }
+  std::optional<dx2::ChunkInfo> chunk_info(size_t) override {
+    return std::nullopt;
+  }
+  bool frame_available(size_t frame) override { return frame < NUM_FRAMES; }
+  dx2::RawChunk read_raw_chunk(size_t, std::span<std::byte>) override {
+    throw std::runtime_error("no raw chunks");
+  }
+  void read_frame_into(size_t frame, dx2::FrameView dst) override {
+    const std::vector<Pixel> pixels = expected_pixels(frame);
+    std::copy(pixels.begin(), pixels.end(), dst.as<Pixel>().begin());
+  }
+};
+
+} // namespace
+
+// A source outside HDF5 needs no pipeline: the base class answers Other
+// and an empty pipeline, and the decoded prefetcher runs over it.
+TEST(FramePrefetcherTest, RunsOverASourceWithoutAFilterPipeline) {
+  SyntheticSource source;
+  EXPECT_EQ(source.compression(), dx2::Compression::Other)
+      << "a source without a pipeline must default to Other";
+  EXPECT_TRUE(source.filters().stages.empty())
+      << "a source without a pipeline must report an empty one";
+  EXPECT_THROW(dx2::make_codec(source.compression(), sizeof(Pixel)),
+               std::runtime_error)
+      << "Other must have no codec";
+  EXPECT_TRUE(source.wait_for_frame(NUM_FRAMES - 1, std::chrono::seconds(1)))
+      << "frame_available did not answer for a chunkless source";
+
+  FramePrefetcher prefetcher(source, 0, NUM_FRAMES);
+  size_t count = 0;
+  while (const auto item = prefetcher.next()) {
+    EXPECT_EQ(item->index, count) << "frames must arrive in order";
+    EXPECT_EQ(pixels_of(*item), expected_pixels(item->index))
+        << "frame " << item->index << " differs";
+    ++count;
+  }
+  EXPECT_EQ(count, NUM_FRAMES) << "not every frame was delivered";
+}

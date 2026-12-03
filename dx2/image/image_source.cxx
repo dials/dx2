@@ -4,6 +4,11 @@
 
 namespace dx2 {
 
+const FilterPipeline &ImageSource::filters() const {
+  static const FilterPipeline none{};
+  return none;
+}
+
 bool ImageSource::wait_for_frame(size_t frame,
                                  std::chrono::milliseconds timeout,
                                  std::stop_token stop,

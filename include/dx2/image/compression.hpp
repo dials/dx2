@@ -53,7 +53,10 @@ struct FilterStage {
   std::string name;
 };
 
-/// What a filter pipeline amounts to for decoding.
+/// What a filter pipeline amounts to for decoding. The first five have
+/// codecs in dx2; Deflate and Unsupported are left to HDF5's own filter
+/// pipeline; Other is a source that is not an HDF5 dataset at all and
+/// decodes its own format, so it has no pipeline and offers no raw chunks.
 enum class Compression : uint8_t {
   None,
   Bitshuffle,
@@ -62,6 +65,7 @@ enum class Compression : uint8_t {
   LZ4,
   Deflate,
   Unsupported,
+  Other,
 };
 
 /// Short name of a Compression value, for messages.

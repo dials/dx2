@@ -342,6 +342,7 @@ Codec make_codec(Compression compression, size_t elem_size,
     return Lz4Codec{block_elements * elem_size};
   case Compression::Deflate:
   case Compression::Unsupported:
+  case Compression::Other:
     break;
   }
   throw std::runtime_error(
@@ -367,6 +368,7 @@ std::optional<Codec> make_codec(const FilterPipeline &pipeline,
   // without it.
   if (compression == Compression::Deflate ||
       compression == Compression::Unsupported ||
+      compression == Compression::Other ||
       (compression == Compression::BitshuffleZstd && !zstd_supported())) {
     return std::nullopt;
   }

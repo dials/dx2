@@ -13,10 +13,15 @@
  * relies on the library's own lock and adds none.
  *
  * Frames can be absent: a file still being written has frames whose
- * chunk does not exist yet. chunk_info says whether a frame is readable
- * now without blocking, and wait_for_frame polls it with a deadline.
- * Policy for how long to wait, and for giving up when nothing new has
- * arrived from anywhere, belongs to the caller.
+ * chunk does not exist yet. frame_available says whether a frame is
+ * readable now without blocking, and wait_for_frame polls it with a
+ * deadline. Policy for how long to wait, and for giving up when nothing
+ * new has arrived from anywhere, belongs to the caller.
+ *
+ * A source that is not an HDF5 dataset, such as a CBF file or a stream
+ * from the detector, implements only the pure virtuals: it reports no
+ * chunks and no raw chunks, keeps the default empty pipeline and
+ * Compression::Other, and answers frame_available from its own state.
  */
 
 #pragma once
@@ -74,8 +79,12 @@ public:
   virtual size_t num_frames() const = 0;
   virtual FrameShape shape() const = 0;
   virtual PixelType pixel_type() const = 0;
-  virtual const FilterPipeline &filters() const = 0;
-  virtual Compression compression() const = 0;
+  /// The HDF5 filter pipeline the frames are stored with; empty for a
+  /// source that has none.
+  virtual const FilterPipeline &filters() const;
+  /// What the pipeline amounts to. Compression::Other, the default, is a
+  /// source that decodes its own format and offers no raw chunks.
+  virtual Compression compression() const { return Compression::Other; }
 
   /// Whether read_raw_chunk works: one chunk per frame, with a codec.
   virtual bool supports_raw_chunks() const = 0;

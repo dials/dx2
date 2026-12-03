@@ -22,6 +22,8 @@ std::string_view compression_name(Compression compression) {
     return "deflate";
   case Compression::Unsupported:
     return "unsupported";
+  case Compression::Other:
+    return "other";
   }
   return "unknown";
 }
