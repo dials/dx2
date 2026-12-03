@@ -2,30 +2,21 @@
  * @file h5link.hpp
  * @brief Resolves an HDF5 object path to the file and object it names.
  *
- * NeXus master files point at their data through links: soft links within
- * the master, external links into per-module data files, and the source
- * file names recorded in a virtual dataset. H5Dopen2 follows all of these
- * on its own, but opens the target file quietly inside the library, which
- * leaves the caller with neither the file's path nor its own handle. A
- * reader that wants to open the data file itself, say what is missing when
- * a link dangles, or wait for a file that does not exist yet needs the
- * target as a name rather than an opened object. That is what resolve_link
- * gives: the path is walked one component at a time, soft links are
- * replaced by their target and external links move the walk into the named
- * file, until the remaining components are hard links or the file they
- * live in does not exist.
+ * NeXus master files reach their data through soft links, external links
+ * and the source names of a virtual dataset. H5Dopen2 follows all of
+ * these but opens the target file inside the library, leaving the caller
+ * without its path or a handle of its own. resolve_link walks the path one
+ * component at a time, replacing soft links by their target and moving
+ * into the named file at an external link, until what remains is hard
+ * links or a file that does not exist; the caller can then open the file
+ * itself, name it when a link dangles, or wait for it to appear.
  *
- * Relative file names are searched the way HDF5 does for a virtual
- * dataset's sources and for external links: each prefix in the matching
- * environment variable (HDF5_VDS_PREFIX or HDF5_EXT_PREFIX, colon
- * separated), then the prefix set on the property list, then the
- * directory of the file holding the link, then the name as given. The
- * first candidate that exists wins. A VDS source name of "." means the
- * file holding the virtual dataset. The same candidate list, built by
- * link_search_prefixes, is applied to every link so the raw-chunk path and
- * HDF5's own H5Dread agree on which file is read.
- *
- * A chain of more than 32 links is treated as a cycle and rejected.
+ * Relative file names are searched as HDF5 searches them, so the raw
+ * chunk path and H5Dread agree on which file is read: the HDF5_VDS_PREFIX
+ * or HDF5_EXT_PREFIX environment variable, the prefix the caller gives,
+ * the directory of the file holding the link, then the name as given. A
+ * virtual source named "." is the file holding the virtual dataset. A
+ * chain of more than 32 links is treated as a cycle.
  */
 
 #pragma once

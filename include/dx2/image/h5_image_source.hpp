@@ -2,79 +2,41 @@
  * @file h5_image_source.hpp
  * @brief ImageSource over the three-dimensional image data of a NeXus file.
  *
- * The frames of a NeXus master file are rarely stored in the master
- * itself. The dataset named by the caller, /entry/data/data by default,
- * may be a plain {frames, slow, fast} dataset, possibly reached through a
- * soft or external link; a virtual dataset whose mappings stitch frame
- * ranges from several source files into one virtual extent; or absent,
- * with the frames spread over sibling datasets data_000001, data_000002
- * and so on, each an external link into a data file. All three are
- * flattened at open into one list of sources, the real datasets dx2 opens
- * itself, and one sorted list of segments, each saying which run of
- * virtual frames comes from which source and at what offset. Every read
- * starts by locating its frame in that table and then works on the plain
- * dataset it lands in; nothing downstream knows which layout the master
- * used.
+ * The dataset named by the caller, /entry/data/data by default, is one of
+ * three things: a plain {frames, slow, fast} dataset, perhaps behind a
+ * soft or external link; a virtual dataset stitching frame ranges from
+ * several files; or absent, with the frames in sibling datasets
+ * data_000001, data_000002 and so on. All three are flattened at open
+ * into a table of sources, the real datasets, and segments, which run of
+ * frames comes from which source at what offset. Every read locates its
+ * frame in that table and then works on one plain dataset.
  *
- * A source chunked with one chunk per frame, {1, slow, fast}, offers each
- * frame as its stored chunk, bypassing HDF5's filter pipeline, with dx2's
- * own ChunkDecoder to decode or the caller doing so. Raw chunks are
- * offered only when every source qualifies and shares one filter pipeline
- * summary. The chunk bytes are fetched with pread on a descriptor dx2
- * opens itself, after one HDF5 call for the chunk's address and size, so
- * the library and its global lock are held for a metadata lookup rather
- * than the transfer. That needs the address to be a plain file offset,
- * which holds for the default sec2 driver; HDF5 1.14.4 and later include
- * the user block in the address, earlier versions have it added here. A
- * source on another driver, or with direct_io off, is read through
- * H5Dread_chunk instead and the result is the same bytes. Under SWMR the
- * writer flushes a chunk before the index entry that points at it and
- * does not reuse freed space while the file is open, so an address a
- * refreshed index reports is safe to read without the library. Anything else is
- * read frame by frame with a hyperslab H5Dread and HDF5's own filters, which
- * needs the filter plugin to be loadable. A virtual dataset whose mappings are
- * not whole frames from a three-dimensional source, such as a sub-frame slab or
- * a printf pattern, is read through HDF5 as a single source with no raw path.
+ * A source stored one chunk per frame offers each frame as its chunk,
+ * decoded by ChunkDecoder or by the caller. The chunk bytes are read with
+ * pread on dx2's own descriptor after one HDF5 call for the address and
+ * size, so the library's global lock covers a lookup, not the transfer.
+ * That is sound because the sec2 driver stores the file as one byte
+ * stream and because a SWMR writer flushes a chunk before the index entry
+ * that points at it and never reuses freed space while the file is open.
+ * Other drivers, or direct_io off, go through H5Dread_chunk for the same
+ * bytes. Anything not chunked per frame, including a virtual dataset
+ * whose mappings are not whole frames, is read with a hyperslab H5Dread
+ * through HDF5's own filters, which needs the filter plugin loadable, and
+ * offers no raw chunks.
  *
- * Source files named relative to the master are found the way HDF5 finds
- * them, so the raw path and the fallback agree: the HDF5_VDS_PREFIX or
- * HDF5_EXT_PREFIX environment variable, then the prefix in Options, then
- * the master's directory, then the name as given. Every source file must
- * exist at open unless the master is opened for SWMR reading; then a
- * source whose file is not there yet is left closed and opened on the
- * first request for one of its frames, which reports no chunk until the
- * file can be opened. The numbered layout needs every file at open, since
- * each file's frames start where the extents of the files before it add
- * up to. At least one source must exist at open, because the shape, pixel
- * type and filter pipeline are taken from it; a source opened later must
- * match it, and must offer raw chunks if the others do, or the request
- * that opened it throws. A virtual dataset whose source files are all
- * still to come opens in SWMR mode on the mapping alone: shape, pixel
- * type and frame count are the virtual dataset's, while the filter
- * pipeline lives in the source files, so filters() is empty and no raw
- * chunks are offered until the first source appears and fixes both. A
- * plain dataset behind a link to a missing file, and a numbered layout
- * with a missing file, carry no shape or count and are errors.
+ * Shape and pixel type come from the dataset in the master; the filter
+ * pipeline from the first source to open, and every later source must
+ * match both. In SWMR mode a source file may appear and grow after open,
+ * so a virtual dataset opens on its mapping alone before any data file
+ * exists. A plain dataset behind a link to a missing file, and the
+ * numbered layout with a missing file, cannot be awaited: the master
+ * holds no shape or count for them. Relative source names are searched
+ * in HDF5's own order so the raw path and the fallback agree.
  *
- * One handle per file and dataset is shared by every thread. The HDF5
- * library must be built thread-safe, which the constructor checks, so
- * that each call is serialised by its global lock; the only lock added here
- * guards a source's lazy open and refresh, and the decode step of
- * read_frame_into runs outside the library entirely. Frames whose chunk has not
- * been written report no chunk_info, as do frames a segment promises beyond its
- * source's current extent. frame_available agrees with chunk_info where a frame
- * is one chunk and otherwise answers from the extent, since a contiguous or
- * multi-frame-chunk layout has no chunk to name for a readable frame. In
- * SWMR mode a frame that is not there triggers H5Drefresh on its source,
- * at most once per refresh_min_interval however many threads ask, before
- * the chunk or extent is queried again, so a growing dataset is followed
- * and N pollers cost one refresh per interval. num_frames
- * follows the source extents as last refreshed: a plain dataset and an
- * unlimited virtual mapping take their count from the source, while a
- * fixed mapping and a numbered file keep the count found at open. HDF5
- * shares one file object between every open of a file within a process,
- * so two readers of the same files in one process must agree on the SWMR
- * flag, or the second open fails.
+ * Handles are shared by every thread without a dx2 mutex, which is why
+ * the constructor requires a thread-safe HDF5. HDF5 shares one file
+ * object per process, so two opens of one file in a process must agree on
+ * the SWMR flag.
  */
 
 #pragma once

@@ -2,27 +2,21 @@
  * @file compression.hpp
  * @brief The filter pipeline of an image dataset and what it means.
  *
- * HDF5 stores each chunk through the dataset's filter pipeline, recorded
- * in the dataset creation property list as an ordered list of filter ids
- * with per-filter parameters. FilterPipeline is that list read back
- * verbatim, and its summary() names the one case the pipeline amounts
- * to, so the rest of the reader can switch on a Compression value rather
- * than re-inspect filter ids. Detector files use the bitshuffle filter
- * (id 32008) with LZ4 or zstd selected in its parameters; the LZ4 filter
- * (32004) and deflate (1) are recognised so they can be named, and every
- * other pipeline is Unsupported, which leaves decoding to HDF5 itself.
+ * HDF5 stores each chunk through the dataset's filter pipeline, an
+ * ordered list of filter ids with parameters. FilterPipeline is that list
+ * read back verbatim, and summary() names what it amounts to as one
+ * Compression value, so the reader switches on that rather than
+ * re-inspecting ids. Detector files use the bitshuffle filter with LZ4 or
+ * zstd selected in its parameters; the LZ4 filter and deflate are named;
+ * every other pipeline is Unsupported and left to HDF5 to decode.
  *
  * The LZ4 filter stores a chunk as a 12-byte big-endian header, the
  * uncompressed byte count then the block size in bytes, followed by
- * blocks that each carry their own 4-byte compressed length. The
- * compressing bitshuffle variants reuse that container, so
- * Lz4ContainerHeader reads the header of both. The bitshuffle-only
- * variant has no header.
- *
- * A pipeline describes the dataset; each chunk also carries a filter
- * mask whose bit i set means stage i was skipped for that chunk, which
- * happens when an optional filter fails or would enlarge the data. The
- * decoder applies the mask; this header only describes.
+ * blocks each carrying a 4-byte compressed length. The compressing
+ * bitshuffle variants reuse that container, so Lz4ContainerHeader reads
+ * both; bitshuffle alone has no header. Each chunk also carries a filter
+ * mask, bit i set meaning stage i was skipped for that chunk; the decoder
+ * applies it.
  */
 
 #pragma once

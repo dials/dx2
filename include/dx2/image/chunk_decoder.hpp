@@ -2,33 +2,25 @@
  * @file chunk_decoder.hpp
  * @brief Turns a stored chunk back into pixels, and pixels into a chunk.
  *
- * Each compression that dx2 handles itself is one codec: a small struct
- * holding the parameters that compression needs and nothing else, with
- * decode, encode and header_bytes members. Codec is the variant over
- * them, so a chunk is handled by one std::visit and adding a compression
- * means adding one struct and one alternative; a codec that lacks a
- * member fails to compile at the visit rather than falling through a
- * forgotten branch. make_codec is the one place that maps a filter
- * pipeline onto a codec, and returns nothing for pipelines that HDF5
- * must decode, deflate among them. The codecs hold no scratch state and
- * the bitshuffle and LZ4 routines they call work only on the buffers
- * they are given, so one ChunkDecoder serves every thread.
+ * Each compression dx2 handles itself is one codec struct holding only
+ * the parameters that compression needs, and Codec is the variant over
+ * them, so a chunk is handled by one std::visit and a new compression is
+ * one struct and one alternative. make_codec is the one place a filter
+ * pipeline maps onto a codec, and returns nothing for pipelines HDF5 must
+ * decode, deflate among them. The codecs hold no scratch state, so one
+ * ChunkDecoder serves every thread.
  *
- * Bitshuffle-LZ4 and bitshuffle-zstd chunks are unshuffled with the
- * block size recorded in their own Lz4ContainerHeader, which is what the
- * reference filter does and what a writer that chose a non-default block
- * size requires; the block size in the filter parameters is only the
- * writer's request. The bitshuffle library reads each block's compressed
- * length from the stream without knowing the input length, so a
+ * Bitshuffle chunks are unshuffled with the block size recorded in their
+ * own Lz4ContainerHeader, as the reference filter does; the block size in
+ * the filter parameters is only the writer's request. The bitshuffle
+ * library reads each block's compressed length from the stream, so a
  * corrupted chunk can be read past its end before the length check here
- * catches it. The LZ4 codec checks every length against the input
- * before use.
+ * catches it; the LZ4 codec checks every length before use.
  *
- * encode produces the stored form of a chunk, header included, matching
- * the HDF5 filters byte for byte. It exists for writing test fixtures
- * and small files, not for a detector-rate writer. encoded_bound is the
- * largest stored chunk a given decoded size can produce, for sizing the
- * buffers raw chunks are read into.
+ * encode produces the stored form of a chunk, header included, byte for
+ * byte as the HDF5 filters would, for test fixtures and small files
+ * rather than a detector-rate writer. encoded_bound sizes the buffers raw
+ * chunks are read into.
  */
 
 #pragma once

@@ -2,26 +2,21 @@
  * @file image_source.hpp
  * @brief A sequence of detector frames, read by index from any thread.
  *
- * An ImageSource is a fixed number of frames of one shape and PixelType,
- * each stored as one chunk. Callers either decode frames into their own
- * memory with read_frame_into, or take the stored chunk with
- * read_raw_chunk and decode it themselves, which is how a GPU pipeline
- * uploads compressed bytes and unshuffles on the device. A RawChunk
- * reports where in the chunk the compressed payload starts, so no caller
- * hard-codes a header size. Every method is safe to call from many
- * threads at once after construction; an implementation that reads HDF5
- * relies on the library's own lock and adds none.
+ * An ImageSource is a fixed number of frames of one shape and PixelType.
+ * Callers either decode a frame into their own memory with
+ * read_frame_into, or take the stored chunk with read_raw_chunk and
+ * decode it themselves, which is how a GPU pipeline uploads compressed
+ * bytes and unshuffles on the device; RawChunk says where the payload
+ * starts so no caller hard-codes a header size. Every method is safe to
+ * call from many threads at once after construction.
  *
- * Frames can be absent: a file still being written has frames whose
- * chunk does not exist yet. frame_available says whether a frame is
- * readable now without blocking, and wait_for_frame polls it with a
- * deadline. Policy for how long to wait, and for giving up when nothing
- * new has arrived from anywhere, belongs to the caller.
- *
- * A source that is not an HDF5 dataset, such as a CBF file or a stream
- * from the detector, implements only the pure virtuals: it reports no
- * chunks and no raw chunks, keeps the default empty pipeline and
- * Compression::Other, and answers frame_available from its own state.
+ * Frames can be absent while a file is being written. frame_available
+ * says whether a frame is readable now without blocking, wait_for_frame
+ * polls it with a deadline, and the policy for giving up belongs to the
+ * caller. A source that is not an HDF5 dataset, such as a CBF file or a
+ * detector stream, implements only the pure virtuals: it reports no
+ * chunks, keeps the default empty pipeline and Compression::Other, and
+ * answers frame_available from its own state.
  */
 
 #pragma once

@@ -2,22 +2,19 @@
  * @file nxmx.hpp
  * @brief Reads the experiment geometry out of a NeXus master file.
  *
- * A NeXus master holds the detector geometry, beam and rotation scan
- * beside the frames. The ImageSource reads the frames and nothing else,
- * so this file is where the rest of the master becomes dx2 models: a
- * Panel, a MonochromaticBeam, a Scan, a Goniometer and the pixel mask,
- * the same classes dx2 builds from a DIALS experiment file. A consumer
- * then processes a NeXus dataset without knowing where its models came
- * from.
+ * The ImageSource reads the frames and nothing else; this file turns the
+ * rest of the master into the models dx2 builds from a DIALS experiment
+ * file: a Panel, a MonochromaticBeam, a Scan, a Goniometer and the pixel
+ * mask.
  *
  * NXmx records each quantity with a `units` attribute and the models want
  * fixed units (mm, Angstrom, degrees, pixels), so every read converts by
- * that attribute. Unknown units throw rather than pass a number through
- * in the wrong unit; a missing attribute is taken as dx2's unit, which
- * keeps older files readable. Axis vectors are in the NeXus McStas frame
- * (y up, z along the beam) and are mapped to imgCIF (y up, z towards the
- * source) by negating z and, to keep the frame right-handed, x; this is
- * the MCSTAS_TO_IMGCIF matrix in dxtbx's src/dxtbx/nexus/__init__.py.
+ * that attribute. Unknown units throw; a missing attribute is taken as
+ * dx2's unit, which keeps older files readable. Axis vectors are in the
+ * NeXus McStas frame (y up, z along the beam) and are mapped to imgCIF
+ * (y up, z towards the source) by negating z and, to keep the frame
+ * right-handed, x: the MCSTAS_TO_IMGCIF matrix in dxtbx's
+ * src/dxtbx/nexus/__init__.py.
  *
  * The readers assume a single NXdetector_module and refuse more; module
  * offsets and the depends_on chain are not read.

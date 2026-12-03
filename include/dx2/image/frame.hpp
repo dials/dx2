@@ -2,21 +2,17 @@
  * @file frame.hpp
  * @brief Typed views over a block of pixel bytes.
  *
- * A frame is a 2-D image whose element type is known only at run time. It
- * travels as bytes plus a PixelType and a {slow, fast} shape, so the same
- * view can describe a buffer the caller owns, such as pinned host memory
- * for a GPU upload or a slot in a queue, or one allocated here as a Frame.
- * Typed access is explicit and checked: as<T>() and as_mdspan<T>() verify
- * the pixel type and the alignment before reinterpreting, and visit()
- * dispatches on the PixelType so generic code is written once as a
- * template over the element type.
+ * A frame is a 2-D image whose element type is known only at run time, so
+ * it travels as bytes plus a PixelType and a {slow, fast} shape. The same
+ * view describes a buffer the caller owns, such as pinned host memory for
+ * a GPU upload, or one allocated here as a Frame. as<T>() and
+ * as_mdspan<T>() check the pixel type and alignment before
+ * reinterpreting, and visit() dispatches on the PixelType so generic code
+ * is one template over the element type.
  *
- * A view holds exactly one frame's worth of bytes; the constructor rejects
- * any other size, so every view that exists is consistent. The bytes are
- * reinterpreted as T rather than created as T, which is how decoders and
- * HDF5 produce them. Storage from operator new is aligned for every
- * PixelType; a caller-supplied buffer must be too, and as<T>() rejects one
- * that is not.
+ * A view holds exactly one frame's worth of bytes and the constructor
+ * rejects any other size. Frame storage is aligned for every PixelType; a
+ * caller's buffer must be too.
  */
 
 #pragma once
