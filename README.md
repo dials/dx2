@@ -11,11 +11,9 @@
       already provides an `LZ4::LZ4` target)
     - zstd (Optional, enables the bitshuffle+zstd filter variant)
     - [mdspan](https://github.com/kokkos/mdspan),
+      [bitshuffle](https://github.com/kiyo-masui/bitshuffle),
       [GoogleTest](https://github.com/google/googletest) (downloaded if
-      missing)
-    - [bitshuffle](https://github.com/kiyo-masui/bitshuffle) (downloaded
-      and compiled into dx2, unless the parent project already provides
-      a `Bitshuffle::bitshuffle` target, which is linked instead)
+      missing; bitshuffle is always downloaded)
 
 ```
 mkdir build
@@ -38,11 +36,7 @@ You can then build with `make`, and run a test with `./tests/test_crystal`.
   decode noticeably faster; `-march=native` goes further when the
   library is built on the machine that runs it. The flag is not the
   default because a library built with it will not run on a CPU that
-  lacks those instructions, and it is not valid on aarch64. It has no
-  effect on an external `Bitshuffle::bitshuffle` target.
-- `DX2_BITSHUFFLE_ZSTD` (default ON when zstd is found and bitshuffle is
-  compiled into dx2, OFF with an external target, whose build may lack
-  the zstd entry points). Compiles the bitshuffle+zstd variant.
+  lacks those instructions, and it is not valid on aarch64.
 
 You can enable debugging printout by setting the `DX2_DEBUG` environment
 variable before running.

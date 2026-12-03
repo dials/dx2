@@ -49,35 +49,25 @@ target_include_directories(
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
 )
 
-# Bitshuffle core. A parent's Bitshuffle::bitshuffle target is used as
-# given; otherwise the fetched upstream sources are compiled into dx2. They
-# select their SIMD kernels from the compiler's predefined macros
-# (__AVX2__, __SSE2__, __ARM_NEON); empty flags mean the target's ISA
-# baseline.
+# Bitshuffle core, compiled into dx2 from the fetched upstream sources. It
+# selects its SIMD kernels from the compiler's predefined macros (__AVX2__,
+# __SSE2__, __ARM_NEON); empty flags mean the target's ISA baseline.
 set(DX2_BITSHUFFLE_SIMD_FLAGS "" CACHE STRING
     "Extra compile flags for the bitshuffle core, e.g. -mavx2 or -march=native")
-if(TARGET Bitshuffle::bitshuffle)
-    if(DX2_BITSHUFFLE_SIMD_FLAGS)
-        message(WARNING "DX2_BITSHUFFLE_SIMD_FLAGS has no effect on an external "
-                        "Bitshuffle::bitshuffle target")
-    endif()
-    target_link_libraries(dx2 PRIVATE Bitshuffle::bitshuffle)
-else()
-    set(DX2_BITSHUFFLE_SOURCES
-        ${bitshuffle_SOURCE_DIR}/src/bitshuffle.c
-        ${bitshuffle_SOURCE_DIR}/src/bitshuffle_core.c
-        ${bitshuffle_SOURCE_DIR}/src/iochain.c
-    )
-    target_sources(dx2 PRIVATE ${DX2_BITSHUFFLE_SOURCES})
-    set_source_files_properties(
-        ${DX2_BITSHUFFLE_SOURCES}
-        PROPERTIES COMPILE_OPTIONS "${DX2_BITSHUFFLE_SIMD_FLAGS}"
-    )
-    target_include_directories(dx2 PRIVATE ${bitshuffle_SOURCE_DIR}/src)
-endif()
+set(DX2_BITSHUFFLE_SOURCES
+    ${bitshuffle_SOURCE_DIR}/src/bitshuffle.c
+    ${bitshuffle_SOURCE_DIR}/src/bitshuffle_core.c
+    ${bitshuffle_SOURCE_DIR}/src/iochain.c
+)
+target_sources(dx2 PRIVATE ${DX2_BITSHUFFLE_SOURCES})
+set_source_files_properties(
+    ${DX2_BITSHUFFLE_SOURCES}
+    PROPERTIES COMPILE_OPTIONS "${DX2_BITSHUFFLE_SIMD_FLAGS}"
+)
+target_include_directories(dx2 PRIVATE ${bitshuffle_SOURCE_DIR}/src)
 
 # bitshuffle.h gates the zstd entry points on ZSTD_SUPPORT.
-if(DX2_BITSHUFFLE_ZSTD)
+if(zstd_FOUND)
     target_compile_definitions(dx2 PRIVATE ZSTD_SUPPORT)
     if(TARGET zstd::libzstd)
         target_link_libraries(dx2 PRIVATE zstd::libzstd)

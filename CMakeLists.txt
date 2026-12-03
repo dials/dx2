@@ -34,18 +34,8 @@ find_package(Eigen3 REQUIRED)
 if(NOT TARGET LZ4::LZ4)
     find_package(LZ4 REQUIRED)
 endif()
-# zstd is optional and enables the bitshuffle+zstd variant. An external
-# bitshuffle may lack the zstd entry points, so the variant is off by
-# default when one is used.
+# zstd is optional and enables the bitshuffle+zstd variant.
 find_package(zstd CONFIG QUIET)
-if(TARGET Bitshuffle::bitshuffle)
-    option(DX2_BITSHUFFLE_ZSTD "Compile the bitshuffle+zstd variant" OFF)
-else()
-    option(DX2_BITSHUFFLE_ZSTD "Compile the bitshuffle+zstd variant" ${zstd_FOUND})
-endif()
-if(DX2_BITSHUFFLE_ZSTD AND NOT zstd_FOUND)
-    message(FATAL_ERROR "DX2_BITSHUFFLE_ZSTD is ON but zstd was not found")
-endif()
 
 set(FETCHCONTENT_QUIET OFF)
 include(FetchContent)
@@ -75,19 +65,15 @@ if(DX2_BUILD_TESTS)
     endif()
 endif()
 
-# A parent project that already provides Bitshuffle::bitshuffle is linked
-# instead of the fetched sources, so one binary holds one copy of bshuf_*.
-if(NOT TARGET Bitshuffle::bitshuffle)
-    FetchContent_Declare(
-        bitshuffle
-        GIT_REPOSITORY https://github.com/kiyo-masui/bitshuffle
-        GIT_TAG 52aec3b80d05606c090956aecfe868489d96b95c # 0.5.2
-        GIT_SUBMODULES ""
-        SOURCE_SUBDIR no-cmake-project
-        EXCLUDE_FROM_ALL
-    )
-    FetchContent_MakeAvailable(bitshuffle)
-endif()
+FetchContent_Declare(
+    bitshuffle
+    GIT_REPOSITORY https://github.com/kiyo-masui/bitshuffle
+    GIT_TAG 52aec3b80d05606c090956aecfe868489d96b95c # 0.5.2
+    GIT_SUBMODULES ""
+    SOURCE_SUBDIR no-cmake-project
+    EXCLUDE_FROM_ALL
+)
+FetchContent_MakeAvailable(bitshuffle)
 
 # #######################################################################
 # Targets
