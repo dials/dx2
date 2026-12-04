@@ -22,9 +22,9 @@
 #include <cassert>
 #include <chrono>
 #include <cstring>
-#include <experimental/mdspan>
 #include <hdf5.h>
 #include <hdf5_hl.h>
+#include <mdspan/mdspan.hpp>
 #include <string>
 #include <typeindex>
 #include <unordered_set>

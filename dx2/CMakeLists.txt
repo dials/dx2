@@ -24,7 +24,7 @@ target_link_libraries(
     nlohmann_json::nlohmann_json
     hdf5::hdf5
     gemmi::gemmi_cpp
-    std::mdspan
+    mdspan::mdspan
 )
 
 target_include_directories(

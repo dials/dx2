@@ -29,11 +29,11 @@ set(FETCHCONTENT_QUIET OFF)
 include(FetchContent)
 
 find_package(mdspan QUIET)
-if(NOT mdspan_FOUND AND NOT TARGET std::mdspan)
+if(NOT mdspan_FOUND AND NOT TARGET mdspan::mdspan)
     FetchContent_Declare(
         mdspan
         GIT_REPOSITORY https://github.com/kokkos/mdspan
-        GIT_TAG mdspan-0.6.0
+        GIT_TAG 5.3.0
         EXCLUDE_FROM_ALL
     )
     FetchContent_MakeAvailable(mdspan)
