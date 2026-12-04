@@ -46,7 +46,7 @@ include(FetchContent)
 # A fetched mdspan installs its headers and package alongside dx2, which the
 # installed dx2 headers include; when dx2 does not install, neither does it.
 find_package(mdspan QUIET)
-if(NOT mdspan_FOUND AND NOT TARGET std::mdspan)
+if(NOT mdspan_FOUND AND NOT TARGET mdspan::mdspan)
     if(DX2_INSTALL)
         set(DX2_MDSPAN_EXCLUDE "")
     else()
@@ -55,7 +55,7 @@ if(NOT mdspan_FOUND AND NOT TARGET std::mdspan)
     FetchContent_Declare(
         mdspan
         GIT_REPOSITORY https://github.com/kokkos/mdspan
-        GIT_TAG mdspan-0.6.0
+        GIT_TAG 5.3.0
         ${DX2_MDSPAN_EXCLUDE}
     )
     FetchContent_MakeAvailable(mdspan)

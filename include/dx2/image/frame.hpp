@@ -21,8 +21,8 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <experimental/mdspan>
 #include <fmt/core.h>
+#include <mdspan/mdspan.hpp>
 #include <memory>
 #include <span>
 #include <stdexcept>
@@ -32,8 +32,7 @@ namespace dx2 {
 
 /// Row-major 2-D view with run-time extents {slow, fast}.
 template <typename T>
-using mdspan_2d =
-    std::experimental::mdspan<T, std::experimental::dextents<size_t, 2>>;
+using mdspan_2d = Kokkos::mdspan<T, Kokkos::dextents<size_t, 2>>;
 
 /// Image extents as {slow, fast}: slow is the row count, fast the row length.
 using FrameShape = std::array<size_t, 2>;
