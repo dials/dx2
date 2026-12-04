@@ -24,7 +24,7 @@
 #include <cstring>
 #include <hdf5.h>
 #include <hdf5_hl.h>
-#include <mdspan/mdspan.hpp>
+#include <mdspan>
 #include <string>
 #include <typeindex>
 #include <unordered_set>

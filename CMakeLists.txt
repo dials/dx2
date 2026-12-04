@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.28...3.30)
 project(dx2 LANGUAGES CXX VERSION 0.1.0)
 
 set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
-set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 # Only include global build-configuration features if we are the root CMakeLists.txt
@@ -24,20 +24,9 @@ find_package(nlohmann_json 3.11.3 REQUIRED)
 find_package(fmt 11.0 REQUIRED)
 find_package(Eigen3 REQUIRED)
 
-# mdspan and GTest can use FetchContent as fallback
+# GTest can use FetchContent as fallback
 set(FETCHCONTENT_QUIET OFF)
 include(FetchContent)
-
-find_package(mdspan QUIET)
-if(NOT mdspan_FOUND AND NOT TARGET mdspan::mdspan)
-    FetchContent_Declare(
-        mdspan
-        GIT_REPOSITORY https://github.com/kokkos/mdspan
-        GIT_TAG 5.3.0
-        EXCLUDE_FROM_ALL
-    )
-    FetchContent_MakeAvailable(mdspan)
-endif()
 
 # GTest for testing
 find_package(GTest QUIET)

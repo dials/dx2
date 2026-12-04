@@ -26,7 +26,7 @@
 #include <chrono>
 #include <functional>
 #include <iomanip>
-#include <mdspan/mdspan.hpp>
+#include <mdspan>
 #include <optional>
 #include <random>
 #include <sstream>
@@ -43,9 +43,9 @@
 
 // Internal storage type for the data
 template <typename T> using storage_type = std::vector<T>;
-// Type alias for mdspan (the Kokkos reference implementation until C++23)
+// Type alias for the 2D column view
 template <typename T>
-using mdspan_type = Kokkos::mdspan<T, Kokkos::dextents<size_t, 2>>;
+using mdspan_type = std::mdspan<T, std::dextents<size_t, 2>>;
 #pragma endregion
 
 #pragma region Column Definition
@@ -226,7 +226,7 @@ private:
    * view and an index `i`, and should return true if that row is to be kept.
    *
    * Example predicate:
-   *   [](const auto &span, size_t i) { return span(i, 2) > 1.0; }
+   *   [](const auto &span, size_t i) { return span[i, 2] > 1.0; }
    * will filter rows where the third component (z) exceeds 1.0.
    *
    * @tparam T The type of the column.

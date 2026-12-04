@@ -225,7 +225,7 @@ TEST_F(ReflectionTableTest, AddColumn1D) {
   std::cout << "[AddColumn1D] Shape: " << col->extent(0) << "x"
             << col->extent(1) << "\n";
   for (size_t i = 0; i < col->extent(0); ++i) {
-    std::cout << "  col(" << i << ", 0) = " << (*col)(i, 0) << "\n";
+    std::cout << "  col(" << i << ", 0) = " << (*col)[i, 0] << "\n";
   }
 }
 
@@ -241,7 +241,7 @@ TEST_F(ReflectionTableTest, AddColumn2D) {
             << col->extent(1) << "\n";
   for (size_t i = 0; i < col->extent(0); ++i) {
     for (size_t j = 0; j < col->extent(1); ++j) {
-      std::cout << "  col(" << i << ", " << j << ") = " << (*col)(i, j) << "\n";
+      std::cout << "  col(" << i << ", " << j << ") = " << (*col)[i, j] << "\n";
     }
   }
 }
@@ -260,13 +260,13 @@ TEST_F(ReflectionTableTest, AddColumnExplicit) {
             << col->extent(1) << "\n";
   for (size_t i = 0; i < col->extent(0); ++i) {
     for (size_t j = 0; j < col->extent(1); ++j) {
-      std::cout << "  col(" << i << ", " << j << ") = " << (*col)(i, j) << "\n";
+      std::cout << "  col(" << i << ", " << j << ") = " << (*col)[i, j] << "\n";
     }
   }
 
   // Basic value check
-  EXPECT_DOUBLE_EQ((*col)(1, 1), 5.0);
-  EXPECT_DOUBLE_EQ((*col)(2, 2), 9.0);
+  EXPECT_DOUBLE_EQ(((*col)[1, 1]), 5.0);
+  EXPECT_DOUBLE_EQ(((*col)[2, 2]), 9.0);
 }
 
 TEST_F(ReflectionTableTest, AddColumnRejectsAShapeWithThreeEntries) {
@@ -335,9 +335,9 @@ TEST_F(ReflectionTableTest, UpdateColumnReplacesData) {
   auto col = table.column<double>("col");
   ASSERT_TRUE(col.has_value());
   ASSERT_EQ(col->extent(0), 3);
-  EXPECT_DOUBLE_EQ((*col)(0, 0), 4.0);
-  EXPECT_DOUBLE_EQ((*col)(1, 0), 5.0);
-  EXPECT_DOUBLE_EQ((*col)(2, 0), 6.0);
+  EXPECT_DOUBLE_EQ(((*col)[0, 0]), 4.0);
+  EXPECT_DOUBLE_EQ(((*col)[1, 0]), 5.0);
+  EXPECT_DOUBLE_EQ(((*col)[2, 0]), 6.0);
 }
 
 TEST_F(ReflectionTableTest, UpdateColumnThrowsIfMissing) {
@@ -414,11 +414,11 @@ TEST_F(ReflectionTableTest, CopiedTableOwnsItsColumnData) {
   original.add_column("x", std::vector<double>{1.0, 2.0, 3.0});
 
   ReflectionTable copy = original;
-  copy.column<double>("x").value()(0, 0) = 42.0;
+  copy.column<double>("x").value()[0, 0] = 42.0;
 
-  EXPECT_EQ(original.column<double>("x").value()(0, 0), 1.0)
+  EXPECT_EQ((original.column<double>("x").value()[0, 0]), 1.0)
       << "Writing through the copy changed the original";
-  EXPECT_EQ(copy.column<double>("x").value()(0, 0), 42.0)
+  EXPECT_EQ((copy.column<double>("x").value()[0, 0]), 42.0)
       << "Write through the copy's view was lost";
 }
 
@@ -433,7 +433,7 @@ TEST_F(ReflectionTableTest, ColumnViewStaysValidAfterMoreColumnsAreAdded) {
   }
 
   for (size_t i = 0; i < 3; ++i) {
-    EXPECT_EQ(view(i, 0), static_cast<int>(i) + 1)
+    EXPECT_EQ((view[i, 0]), static_cast<int>(i) + 1)
         << "View taken before reallocation reads wrong data at row " << i;
   }
 }
@@ -467,7 +467,7 @@ TEST_F(ReflectionTableTest, WriteTableFromScratchAndReload) {
   ASSERT_EQ(span->extent(0), 4);
   ASSERT_EQ(span->extent(1), 1);
   for (size_t i = 0; i < 4; ++i) {
-    EXPECT_EQ((*span)(i, 0), example_data[i]);
+    EXPECT_EQ(((*span)[i, 0]), example_data[i]);
   }
 
   // Validate metadata round-trip
@@ -541,8 +541,8 @@ TEST_F(ReflectionTableTest, WriteOverwritesExistingFile) {
   auto id = loaded.column<int>("id");
   ASSERT_TRUE(id.has_value());
   ASSERT_EQ(id->extent(0), 2);
-  EXPECT_EQ((*id)(0, 0), 7);
-  EXPECT_EQ((*id)(1, 0), 8);
+  EXPECT_EQ(((*id)[0, 0]), 7);
+  EXPECT_EQ(((*id)[1, 0]), 8);
 }
 
 TEST_F(ReflectionTableTest, AddBooleanColumnFromVectorBool) {
@@ -561,7 +561,7 @@ TEST_F(ReflectionTableTest, AddBooleanColumnFromVectorBool) {
      * uint8_t. So we must query using the enum type, not uint8_t or
      * bool.
      */
-    bool actual = col_bool.value()(i, 0) == ReflectionTable::BoolEnum::TRUE;
+    bool actual = col_bool.value()[i, 0] == ReflectionTable::BoolEnum::TRUE;
     std::cout << "Row " << i << ": expected " << expected << ", got " << actual
               << "\n";
     EXPECT_EQ(actual, expected) << "Mismatch at index " << i << ": expected "
@@ -589,7 +589,7 @@ TEST_F(ReflectionTableTest, WriteBooleanColumnTwiceInOneProcess) {
     ASSERT_EQ(col_bool->extent(0), bool_data.size())
         << "Row count mismatch in " << temp_file;
     for (size_t i = 0; i < bool_data.size(); ++i) {
-      bool actual = (*col_bool)(i, 0) == ReflectionTable::BoolEnum::TRUE;
+      bool actual = (*col_bool)[i, 0] == ReflectionTable::BoolEnum::TRUE;
       EXPECT_EQ(actual, bool_data[i])
           << "Mismatch at index " << i << " in " << temp_file;
     }
@@ -609,7 +609,7 @@ TEST_F(ReflectionTableTest, SelectWithMaskReturnsSameResultAsExplicitIndices) {
   std::vector<size_t> indices;
 
   for (size_t i = 0; i < span.extent(0); ++i) {
-    if (span(i, 2) > 1.0) {
+    if (span[i, 2] > 1.0) {
       mask[i] = true;
       indices.push_back(i);
     }
@@ -628,13 +628,13 @@ TEST_F(ReflectionTableTest, SelectWithMaskReturnsSameResultAsExplicitIndices) {
 
   for (size_t i = 0; i < std::min<size_t>(mask_span.extent(0), 3); ++i) {
     std::cout << "Row " << i << ": "
-              << "mask_z = " << mask_span(i, 2)
-              << ", idx_z = " << idx_span(i, 2) << "\n";
+              << "mask_z = " << mask_span[i, 2]
+              << ", idx_z = " << idx_span[i, 2] << "\n";
   }
 
   for (size_t i = 0; i < mask_span.extent(0); ++i) {
     for (size_t j = 0; j < mask_span.extent(1); ++j) {
-      EXPECT_EQ(mask_span(i, j), idx_span(i, j));
+      EXPECT_EQ((mask_span[i, j]), (idx_span[i, j]));
     }
   }
 }
@@ -660,7 +660,7 @@ TEST_F(ReflectionTableTest, SelectSubsetUsingTypedFindRows) {
   // greater than 1.0
   auto selected = table.find_rows(ColumnPredicate<double>{
       "xyzobs.px.value",
-      [](const auto &span, size_t i) { return span(i, 2) > 1.0; }});
+      [](const auto &span, size_t i) { return span[i, 2] > 1.0; }});
 
   std::cout << "Selected " << selected.size() << " rows where z > 1.0\n";
   EXPECT_FALSE(selected.empty());
@@ -675,12 +675,12 @@ TEST_F(ReflectionTableTest, SelectSubsetUsingTypedFindRows) {
 
   // Print the first few z-values (i.e. the value at column index 2)
   for (size_t i = 0; i < std::min<size_t>(filtered_span.extent(0), 5); ++i) {
-    std::cout << "z[" << i << "] = " << filtered_span(i, 2) << "\n";
+    std::cout << "z[" << i << "] = " << filtered_span[i, 2] << "\n";
   }
 
   // Validate all selected rows meet the predicate condition
   for (size_t i = 0; i < filtered_span.extent(0); ++i) {
-    EXPECT_GT(filtered_span(i, 2), 1.0);
+    EXPECT_GT((filtered_span[i, 2]), 1.0);
   }
 }
 
@@ -692,11 +692,11 @@ TEST_F(ReflectionTableTest, SelectSubsetWithMultipleTypedPredicates_OR) {
       table.find_rows(logic::LogicalOp::Or,
                       ColumnPredicate<double>{"xyzobs.px.value",
                                               [](const auto &span, size_t i) {
-                                                return span(i, 0) > 200.0;
+                                                return span[i, 0] > 200.0;
                                               }},
                       ColumnPredicate<double>{"xyzobs.px.value",
                                               [](const auto &span, size_t i) {
-                                                return span(i, 2) < 5.0;
+                                                return span[i, 2] < 5.0;
                                               }});
 
   std::cout << "Selected " << selected.size()
@@ -711,7 +711,7 @@ TEST_F(ReflectionTableTest, SelectSubsetWithMultipleTypedPredicates_OR) {
 
   // Verify each selected row satisfies at least one predicate
   for (size_t i = 0; i < span.extent(0); ++i) {
-    EXPECT_TRUE(span(i, 0) > 200.0 || span(i, 2) < 5.0);
+    EXPECT_TRUE((span[i, 0] > 200.0 || span[i, 2] < 5.0));
   }
 }
 
@@ -723,11 +723,11 @@ TEST_F(ReflectionTableTest, SelectSubsetWithMultipleTypedPredicates_AND) {
       table.find_rows(logic::LogicalOp::And,
                       ColumnPredicate<double>{"xyzobs.px.value",
                                               [](const auto &span, size_t i) {
-                                                return span(i, 0) > 200.0;
+                                                return span[i, 0] > 200.0;
                                               }},
                       ColumnPredicate<double>{"xyzobs.px.value",
                                               [](const auto &span, size_t i) {
-                                                return span(i, 2) < 5.0;
+                                                return span[i, 2] < 5.0;
                                               }});
 
   std::cout << "Selected " << selected.size()
@@ -741,7 +741,7 @@ TEST_F(ReflectionTableTest, SelectSubsetWithMultipleTypedPredicates_AND) {
   const auto &span = filtered_px.value();
 
   for (size_t i = 0; i < span.extent(0); ++i) {
-    EXPECT_TRUE(span(i, 0) > 200.0 && span(i, 2) < 5.0);
+    EXPECT_TRUE((span[i, 0] > 200.0 && span[i, 2] < 5.0));
   }
 }
 
@@ -751,7 +751,7 @@ TEST_F(ReflectionTableTest, FindRowsThrowsOnWrongType) {
   try {
     table.find_rows(
         ColumnPredicate<int>{"xyzobs.px.value", [](const auto &span, size_t i) {
-                               return span(i, 0) > 0;
+                               return span[i, 0] > 0;
                              }});
     FAIL() << "Expected std::runtime_error: type mismatch";
   } catch (const std::runtime_error &e) {
@@ -797,7 +797,7 @@ TEST_F(ReflectionTableTest, WriteAndReloadProducesSameData) {
 
       for (size_t i = 0; i < a.extent(0); ++i) {
         for (size_t j = 0; j < a.extent(1); ++j) {
-          EXPECT_DOUBLE_EQ(a(i, j), b(i, j));
+          EXPECT_DOUBLE_EQ((a[i, j]), (b[i, j]));
         }
       }
       continue;
@@ -815,7 +815,7 @@ TEST_F(ReflectionTableTest, WriteAndReloadProducesSameData) {
 
       for (size_t i = 0; i < a.extent(0); ++i) {
         for (size_t j = 0; j < a.extent(1); ++j) {
-          EXPECT_EQ(a(i, j), b(i, j));
+          EXPECT_EQ((a[i, j]), (b[i, j]));
         }
       }
       continue;
@@ -915,8 +915,8 @@ TEST_F(ReflectionTableTest, WriteAndReloadBoolColumn) {
   ASSERT_EQ(span.extent(0), bool_data.size());
 
   for (size_t i = 0; i < bool_data.size(); ++i) {
-    EXPECT_EQ(span(i, 0), (bool_data[i] ? ReflectionTable::BoolEnum::TRUE
-                                        : ReflectionTable::BoolEnum::FALSE));
+    EXPECT_EQ((span[i, 0]), (bool_data[i] ? ReflectionTable::BoolEnum::TRUE
+                                          : ReflectionTable::BoolEnum::FALSE));
   }
 }
 #pragma endregion
