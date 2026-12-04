@@ -5,6 +5,7 @@
 #include <dx2/image/chunk_decoder.hpp>
 #include <dx2/image/h5_image_source.hpp>
 #include <filesystem>
+#include <fstream>
 #include <gtest/gtest.h>
 #include <hdf5.h>
 #include <numeric>
@@ -637,7 +638,9 @@ TEST(H5ImageLayoutTest, NumberedExternalLinksConcatenateInNameOrder) {
   try {
     H5ImageSource unresolved(master);
     FAIL() << "opened with unresolvable relative links";
-  } catch (const std::runtime_error &e) {
+  } catch (const dx2::FileNotFound &e) {
+    EXPECT_EQ(e.file.filename(), "data_000001.h5")
+        << "exception does not carry the missing file: " << e.what();
     EXPECT_NE(std::string(e.what()).find("data_000001.h5"), std::string::npos)
         << "error does not name the missing file: " << e.what();
   }
@@ -688,7 +691,9 @@ TEST(H5ImageLayoutTest, MissingExternalFileIsNamedInTheError) {
   try {
     H5ImageSource source(master);
     FAIL() << "opened through a dangling external link";
-  } catch (const std::runtime_error &e) {
+  } catch (const dx2::FileNotFound &e) {
+    EXPECT_EQ(e.file.filename(), "nowhere.h5")
+        << "exception does not carry the missing file: " << e.what();
     EXPECT_NE(std::string(e.what()).find("nowhere.h5"), std::string::npos)
         << "error does not name the missing file: " << e.what();
   }
@@ -852,14 +857,14 @@ TEST(H5ImageSwmrTest, AwaitedSourceFileGivesNoChunkUntilItAppears) {
       {
         try {
           H5ImageSource plain(master);
-        } catch (const std::runtime_error &e) {
-          EXPECT_NE(std::string(e.what()).find("data_b.h5"), std::string::npos)
-              << "error does not name the file: " << e.what();
+        } catch (const dx2::FileNotFound &e) {
+          EXPECT_EQ(e.file.filename(), "data_b.h5")
+              << "exception does not carry the missing file: " << e.what();
           throw;
         }
       },
-      std::runtime_error)
-      << "a missing source without SWMR must be an error";
+      dx2::FileNotFound)
+      << "a missing source without SWMR must be a FileNotFound";
 
   H5ImageSource::Options options;
   options.swmr = true;
@@ -1023,4 +1028,32 @@ TEST(H5ImageDirectIoTest, PreadMatchesHdfReadChunkAcrossAUserBlock) {
   }
   H5ImageSource source(path);
   expect_frames(source, {0, 1, 2}, "decoded through the pread path");
+}
+
+// A caller waiting for the writer retries on FileNotFound and nothing
+// else, so a master that is not there yet must be that type, while a file
+// that exists but is not HDF5 must not be.
+TEST(H5ImageSourceTest, MissingMasterIsFileNotFoundAndABrokenOneIsNot) {
+  const auto dir = scratch_dir() / "master_states";
+  std::filesystem::create_directories(dir);
+  const std::filesystem::path absent = dir / "not_yet.h5";
+  try {
+    H5ImageSource source(absent);
+    FAIL() << "opened a master that does not exist";
+  } catch (const dx2::FileNotFound &e) {
+    EXPECT_EQ(e.file, absent) << "exception does not carry the master path";
+  }
+
+  const std::filesystem::path broken = dir / "broken.h5";
+  {
+    std::ofstream out(broken);
+    out << "not an HDF5 file";
+  }
+  try {
+    H5ImageSource source(broken);
+    FAIL() << "opened a file that is not HDF5";
+  } catch (const dx2::FileNotFound &) {
+    FAIL() << "a broken file was reported as missing";
+  } catch (const std::runtime_error &) {
+  }
 }

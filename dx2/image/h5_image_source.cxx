@@ -106,6 +106,9 @@ H5ImageSource::H5ImageSource(const fs::path &path, Options options)
   if (options_.swmr) {
     flags |= H5F_ACC_SWMR_READ;
   }
+  if (!fs::exists(path_)) {
+    throw FileNotFound(path_, fmt::format("{} does not exist", path_));
+  }
   master_ = h5utils::H5File(H5Fopen(path_.c_str(), flags, H5P_DEFAULT));
   if (!master_) {
     throw std::runtime_error(fmt::format("cannot open {}", path_));
@@ -171,10 +174,9 @@ void H5ImageSource::discover_layout() {
   // Without the dataset there is nothing to say what shape its frames
   // will be, so a link to a missing file cannot be awaited.
   if (!target.file_exists) {
-    throw std::runtime_error(fmt::format("{} in {} points at {}, which does "
-                                         "not exist",
-                                         options_.dataset_path, path_,
-                                         target.file));
+    throw FileNotFound(
+        target.file, fmt::format("{} in {} points at {}, which does not exist",
+                                 options_.dataset_path, path_, target.file));
   }
   const size_t index = add_source(target.file, target.object_path, true);
   const hid_t dataset = sources_[index]->dataset_handle;
@@ -258,8 +260,9 @@ void H5ImageSource::add_virtual_segments(hid_t vds, const fs::path &vds_file) {
                                     elink_prefixes);
     }
     if (!target.file_exists && !options_.swmr) {
-      throw std::runtime_error(fmt::format(
-          "virtual source {} of {} does not exist", target.file, vds_file));
+      throw FileNotFound(target.file,
+                         fmt::format("virtual source {} of {} does not exist",
+                                     target.file, vds_file));
     }
     const size_t index =
         add_source(target.file, target.object_path, target.file_exists);
@@ -327,7 +330,8 @@ void H5ImageSource::add_numbered_datasets() {
     const h5link::ResolvedLink target =
         h5link::resolve_link(master_, path_, link_path, prefixes);
     if (!target.file_exists) {
-      throw std::runtime_error(
+      throw FileNotFound(
+          target.file,
           fmt::format("{} in {} points at {}, which does not exist", link_path,
                       path_, target.file));
     }
@@ -572,9 +576,10 @@ H5ImageSource::Located H5ImageSource::locate_open(size_t frame) {
         fmt::format("frame {} of {} is not mapped", frame, path_));
   }
   if (!ensure_open(at->source)) {
-    throw std::runtime_error(fmt::format("frame {} of {} is in {}, which "
-                                         "does not exist yet",
-                                         frame, path_, at->source.file));
+    throw FileNotFound(at->source.file,
+                       fmt::format("frame {} of {} is in {}, which does not "
+                                   "exist yet",
+                                   frame, path_, at->source.file));
   }
   return *at;
 }

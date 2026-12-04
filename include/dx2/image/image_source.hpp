@@ -28,11 +28,29 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <optional>
 #include <span>
+#include <stdexcept>
 #include <stop_token>
+#include <string>
 
 namespace dx2 {
+
+/**
+ * @brief A file the frames live in does not exist.
+ *
+ * Thrown from a constructor when the layout cannot be opened without the
+ * file, and from a read when the frame's file has not appeared. A caller
+ * waiting for a writer retries on this and treats any other exception as
+ * a broken file; a plain std::runtime_error from the same calls means the
+ * file exists and is unreadable.
+ */
+struct FileNotFound : std::runtime_error {
+  FileNotFound(std::filesystem::path file, const std::string &what)
+      : std::runtime_error(what), file(std::move(file)) {}
+  std::filesystem::path file;
+};
 
 /// Where and how one frame's chunk is stored.
 struct ChunkInfo {
