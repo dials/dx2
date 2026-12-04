@@ -471,7 +471,7 @@ void add_vds(hid_t file, const std::vector<Mapping> &mappings,
   for (const Mapping &m : mappings) {
     const hsize_t stride[3] = {1, 1, 1};
     const hsize_t count[3] = {m.unlimited ? H5S_UNLIMITED : m.count, 1, 1};
-    const hsize_t block[3] = {m.unlimited ? 1 : 1, SLOW, fast};
+    const hsize_t block[3] = {1, SLOW, fast};
     // Virtual side: count frames of one block each at virtual_first.
     const hsize_t vstart[3] = {m.virtual_first, 0, 0};
     H5Sselect_hyperslab(vspace, H5S_SELECT_SET, vstart, stride, count, block);
