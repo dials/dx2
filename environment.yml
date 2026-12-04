@@ -16,4 +16,4 @@ dependencies:
   - fmt=12.2.1
   - eigen=5.0.1
   - lz4-c=1.10.0
-  - zstd=1.5.7
+  - zstd=1.6.0
