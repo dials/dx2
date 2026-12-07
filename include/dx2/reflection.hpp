@@ -24,9 +24,9 @@
 #include "dx2/logging.hpp"
 #include <array>
 #include <chrono>
-#include <experimental/mdspan>
 #include <functional>
 #include <iomanip>
+#include <mdspan/mdspan.hpp>
 #include <optional>
 #include <random>
 #include <sstream>
@@ -43,10 +43,9 @@
 
 // Internal storage type for the data
 template <typename T> using storage_type = std::vector<T>;
-// Type alias for mdspan (currently using backport std::experimental::mdspan)
+// Type alias for mdspan (the Kokkos reference implementation until C++23)
 template <typename T>
-using mdspan_type =
-    std::experimental::mdspan<T, std::experimental::dextents<size_t, 2>>;
+using mdspan_type = Kokkos::mdspan<T, Kokkos::dextents<size_t, 2>>;
 #pragma endregion
 
 #pragma region Column Definition
