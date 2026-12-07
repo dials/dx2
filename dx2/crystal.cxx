@@ -191,6 +191,19 @@ gemmi::UnitCell constrain_hexagonal_cell(gemmi::UnitCell cell){
   return constrained;
 }
 
+gemmi::UnitCell constrain_tetragonal_cell(gemmi::UnitCell cell){
+  double ab = 0.5 * (cell.a + cell.b);
+
+  gemmi::UnitCell constrained(
+      ab,
+      ab,
+      cell.c,
+      90.0,
+      90.0,
+      90.0);
+  return constrained;
+}
+
 BasisVectors constrain_hexagonal(BasisVectors basis){
   Vector3d ex = basis.a.normalized();
   Vector3d ez = basis.a.cross(basis.b).normalized();
@@ -320,6 +333,15 @@ void Crystal::apply_lattice_constraints(){
 
     case gemmi::CrystalSystem::Hexagonal:
       constrained = constrain_hexagonal_cell(get_unit_cell());
+      frac = constrained.frac.mat;
+      B_ << frac.a[0][0], frac.a[1][0], frac.a[2][0],
+        frac.a[0][1], frac.a[1][1], frac.a[2][1],
+        frac.a[0][2], frac.a[1][2], frac.a[2][2];
+      A_ = U_ * B_;
+      break;
+
+    case gemmi::CrystalSystem::Tetragonal:
+      constrained = constrain_tetragonal_cell(get_unit_cell());
       frac = constrained.frac.mat;
       B_ << frac.a[0][0], frac.a[1][0], frac.a[2][0],
         frac.a[0][1], frac.a[1][1], frac.a[2][1],
