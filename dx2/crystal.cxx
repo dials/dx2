@@ -148,88 +148,6 @@ json Crystal::to_json() const {
   return crystal_data;
 }
 
-
-BasisVectors constrain_orthorhombic(BasisVectors basis){
-  
-  Vector3d ex = basis.a.normalized();
-  Vector3d ez = basis.a.cross(basis.b).normalized();
-  Vector3d ey = ez.cross(ex);
-  
-  double la = basis.a.norm();
-  double lb = basis.b.norm();
-  double lc = basis.c.norm();
-
-  Vector3d a_new = la * ex;
-  Vector3d b_new = lb * ey;
-  Vector3d c_new = lc * ez;
-  return {a_new, b_new, c_new};
-}
-
-BasisVectors constrain_tetragonal(BasisVectors basis){
-  
-  Vector3d ex = basis.a.normalized();
-  Vector3d ez = basis.a.cross(basis.b).normalized();
-  Vector3d ey = ez.cross(ex);
-  
-  double ab = 0.5 * (basis.a.norm() + basis.b.norm());
-  Vector3d a_new = ab * ex;
-  Vector3d b_new = ab * ey;
-  Vector3d c_new = basis.c.norm() * ez;
-  return {a_new, b_new, c_new};
-}
-
-gemmi::UnitCell constrain_hexagonal_cell(gemmi::UnitCell cell){
-  double ab = 0.5 * (cell.a + cell.b);
-
-  gemmi::UnitCell constrained(
-      ab,
-      ab,
-      cell.c,
-      90.0,
-      90.0,
-      120.0);
-  return constrained;
-}
-
-gemmi::UnitCell constrain_tetragonal_cell(gemmi::UnitCell cell){
-  double ab = 0.5 * (cell.a + cell.b);
-
-  gemmi::UnitCell constrained(
-      ab,
-      ab,
-      cell.c,
-      90.0,
-      90.0,
-      90.0);
-  return constrained;
-}
-
-BasisVectors constrain_hexagonal(BasisVectors basis){
-  Vector3d ex = basis.a.normalized();
-  Vector3d ez = basis.a.cross(basis.b).normalized();
-  Vector3d ey = ez.cross(ex);
-
-  double ab = 0.5 * (basis.a.norm() +basis. b.norm());
-  Vector3d a_new = ab * ex;
-  Vector3d b_new = ab * (-0.5 * ex + std::sqrt(3.0)/2.0 * ey);
-  Vector3d c_new = basis.c.norm() * ez;
-  return {a_new, b_new, c_new};
-}
-
-BasisVectors constrain_cubic(const BasisVectors& basis) {
-  const Vector3d& a = basis.a;
-  const Vector3d& b = basis.b;
-  const Vector3d& c = basis.c;
-
-  Vector3d ex = a.normalized();
-  Vector3d ez = a.cross(b).normalized();
-  Vector3d ey = ez.cross(ex).normalized();
-
-  double abc = (a.norm() + b.norm() + c.norm()) / 3.0;
-
-  return {abc * ex, abc * ey, abc * ez};
-}
-
 BasisVectors constrain_monoclinic(const BasisVectors& basis) {
   // Preserve lengths and beta but force:
   //  a orthogonal to b,
@@ -266,105 +184,132 @@ BasisVectors constrain_monoclinic(const BasisVectors& basis) {
   };
 }
 
-BasisVectors constrain_trigonal(const BasisVectors& basis) {
-  const Vector3d& a = basis.a;
-  const Vector3d& b = basis.b;
-  const Vector3d& c = basis.c;
+gemmi::UnitCell constrain_hexagonal_cell(gemmi::UnitCell cell){
+  double ab = 0.5 * (cell.a + cell.b);
 
-  double L =
-      (a.norm() + b.norm() + c.norm()) / 3.0;
-
-  double alpha =
-      angle_between_vectors_radians(b, c);
-
-  double beta =
-      angle_between_vectors_radians(c, a);
-
-  double gamma =
-      angle_between_vectors_radians(a, b);
-
-  double theta =
-      (alpha + beta + gamma) / 3.0;
-
-  double cos_t = std::cos(theta);
-  double sin_t = std::sin(theta);
-
-  Vector3d a_new{L, 0.0, 0.0};
-
-  Vector3d b_new{
-      L * cos_t,
-      L * sin_t,
-      0.0};
-
-  double cx = L * cos_t;
-
-  double cy =
-      L * (cos_t - cos_t * cos_t) / sin_t;
-
-  double cz =
-      std::sqrt(
-          std::max(
-              0.0,
-              L * L - cx * cx - cy * cy));
-
-  Vector3d c_new{cx, cy, cz};
-
-  return {
-      a_new,
-      b_new,
-      c_new
-  };
+  gemmi::UnitCell constrained(
+      ab,
+      ab,
+      cell.c,
+      90.0,
+      90.0,
+      120.0);
+  return constrained;
 }
 
+gemmi::UnitCell constrain_tetragonal_cell(gemmi::UnitCell cell){
+  double ab = 0.5 * (cell.a + cell.b);
+
+  gemmi::UnitCell constrained(
+      ab,
+      ab,
+      cell.c,
+      90.0,
+      90.0,
+      90.0);
+  return constrained;
+}
+
+gemmi::UnitCell constrain_orthorhombic_cell(gemmi::UnitCell cell){
+
+  gemmi::UnitCell constrained(
+      cell.a,
+      cell.b,
+      cell.c,
+      90.0,
+      90.0,
+      90.0);
+  return constrained;
+}
+
+gemmi::UnitCell constrain_cubic_cell(gemmi::UnitCell cell){
+  double a = (cell.a + cell.b + cell.c) / 3.0;
+
+  gemmi::UnitCell constrained(
+      a,
+      a,
+      a,
+      90.0,
+      90.0,
+      90.0);
+  return constrained;
+}
+
+gemmi::UnitCell constrain_monoclinic_cell(gemmi::UnitCell cell) {
+
+  gemmi::UnitCell constrained(
+      cell.a,
+      cell.b,
+      cell.c,
+      90.0,      // alpha
+      cell.beta, // beta
+      90.0);     // gamma
+
+  return constrained;
+}
+
+gemmi::UnitCell constrain_trigonal_cell(gemmi::UnitCell cell){
+    double a = (cell.a + cell.b + cell.c) / 3.0;
+    double theta = (cell.alpha + cell.beta + cell.gamma) / 3.0;
+    double theta_deg = theta * 180.0 / M_PI;
+
+    gemmi::UnitCell constrained(
+      a,
+      a,
+      a,
+      theta_deg,
+      theta_deg,
+      theta_deg);
+  return constrained;
+}
+
+
 void Crystal::apply_lattice_constraints(){
-  //BasisVectors basis = get_real_space_basis(A_);
-  //BasisVectors constrained;
+
   gemmi::UnitCell constrained;
-  gemmi::Mat33 frac;
+  char centring;
+
   switch (space_group_.crystal_system()) {
-
-    /*case gemmi::CrystalSystem::Orthorhombic:
-      constrained = constrain_orthorhombic(basis);
-      break;
-
-    case gemmi::CrystalSystem::Tetragonal:
-      constrained = constrain_tetragonal(basis);
-      break;*/
 
     case gemmi::CrystalSystem::Hexagonal:
       constrained = constrain_hexagonal_cell(get_unit_cell());
-      frac = constrained.frac.mat;
-      B_ << frac.a[0][0], frac.a[1][0], frac.a[2][0],
-        frac.a[0][1], frac.a[1][1], frac.a[2][1],
-        frac.a[0][2], frac.a[1][2], frac.a[2][2];
-      A_ = U_ * B_;
       break;
 
     case gemmi::CrystalSystem::Tetragonal:
       constrained = constrain_tetragonal_cell(get_unit_cell());
-      frac = constrained.frac.mat;
-      B_ << frac.a[0][0], frac.a[1][0], frac.a[2][0],
-        frac.a[0][1], frac.a[1][1], frac.a[2][1],
-        frac.a[0][2], frac.a[1][2], frac.a[2][2];
-      A_ = U_ * B_;
       break;
 
-    /*case gemmi::CrystalSystem::Cubic:
-      constrained = constrain_cubic(basis);
+    case gemmi::CrystalSystem::Orthorhombic:
+      constrained = constrain_orthorhombic_cell(get_unit_cell());
+      break;
+
+    case gemmi::CrystalSystem::Cubic:
+      constrained = constrain_cubic_cell(get_unit_cell());
       break;
 
     case gemmi::CrystalSystem::Trigonal:
-      constrained = constrain_trigonal(basis);
-      break;
+    {
+        centring = std::toupper(space_group_.centring_type());
+        if (centring == 'R') {
+            constrained = constrain_trigonal_cell(get_unit_cell());
+        } else {
+            constrained = constrain_hexagonal_cell(get_unit_cell());
+        }
+        break;
+    }
 
     case gemmi::CrystalSystem::Monoclinic:
-      constrained = constrain_monoclinic(basis);
-      break;*/
+      constrained = constrain_monoclinic_cell(get_unit_cell());
+      break;
 
-    default:
-      A_ = U_ * B_;
-      //constrained = basis;
+    default: // Triclinic
+      constrained = get_unit_cell();
   }
 
-  //return Crystal(constrained.a, constrained.b, constrained.c, space_group_);
+  gemmi::Mat33 frac = constrained.frac.mat;
+  B_ << frac.a[0][0], frac.a[1][0], frac.a[2][0],
+      frac.a[0][1], frac.a[1][1], frac.a[2][1],
+      frac.a[0][2], frac.a[1][2], frac.a[2][2];
+  A_ = U_ * B_;
+
 }
