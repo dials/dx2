@@ -34,6 +34,27 @@ target_link_libraries(test_read_h5_array GTest::gtest_main dx2 hdf5::hdf5)
 add_executable(test_reflection_table test_reflection_table.cxx)
 target_link_libraries(test_reflection_table GTest::gtest_main dx2)
 
+add_executable(test_pixel_type test_pixel_type.cxx)
+target_link_libraries(test_pixel_type GTest::gtest_main dx2 hdf5::hdf5)
+
+add_executable(test_frame test_frame.cxx)
+target_link_libraries(test_frame GTest::gtest_main dx2)
+
+add_executable(test_chunk_decoder test_chunk_decoder.cxx)
+target_link_libraries(test_chunk_decoder GTest::gtest_main dx2 hdf5::hdf5)
+
+add_executable(test_h5_image_source test_h5_image_source.cxx)
+target_link_libraries(test_h5_image_source GTest::gtest_main dx2 hdf5::hdf5)
+
+add_executable(test_frame_prefetcher test_frame_prefetcher.cxx)
+target_link_libraries(test_frame_prefetcher GTest::gtest_main dx2 hdf5::hdf5)
+
+add_executable(test_nxmx test_nxmx.cxx)
+target_link_libraries(test_nxmx GTest::gtest_main dx2 hdf5::hdf5)
+
+add_executable(test_h5link test_h5link.cxx)
+target_link_libraries(test_h5link GTest::gtest_main dx2 hdf5::hdf5)
+
 add_executable(test_experiment test_experiment.cxx)
 target_link_libraries(test_experiment GTest::gtest_main dx2)
 
@@ -51,6 +72,13 @@ set(DX2_TESTS
     test_write_h5_array
     test_read_h5_array
     test_reflection_table
+    test_pixel_type
+    test_frame
+    test_chunk_decoder
+    test_h5_image_source
+    test_frame_prefetcher
+    test_nxmx
+    test_h5link
     test_experiment
     test_experiment_list
 )
@@ -62,6 +90,10 @@ set(DX2_HDF5_FILE_TESTS
     test_write_h5_array
     test_read_h5_array
     test_reflection_table
+    test_h5_image_source
+    test_frame_prefetcher
+    test_nxmx
+    test_h5link
 )
 
 foreach(t ${DX2_TESTS})
