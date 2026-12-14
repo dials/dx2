@@ -128,6 +128,10 @@ const gemmi::SpaceGroup &Crystal::get_space_group() const {
   return space_group_;
 }
 
+void Crystal::set_space_group(gemmi::SpaceGroup space_group){
+  space_group_ = space_group;
+}
+
 Matrix3d Crystal::get_A_matrix() const { return A_; }
 
 Matrix3d Crystal::get_B_matrix() const { return B_; }

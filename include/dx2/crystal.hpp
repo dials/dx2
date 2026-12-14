@@ -27,6 +27,7 @@ public:
   Matrix3d get_B_matrix() const;
   void niggli_reduce();
   void set_A_matrix(Matrix3d A);
+  void set_space_group(gemmi::SpaceGroup space_group);
   json to_json() const;
   void apply_lattice_constraints();
 
