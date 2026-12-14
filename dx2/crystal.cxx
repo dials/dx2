@@ -15,20 +15,6 @@ Matrix3d Matrix3d_from_gemmi_cb(gemmi::Op cb) {
                    (double)(rot[2][2] / cb.DEN)}};
 }
 
-struct BasisVectors {
-  Vector3d a;
-  Vector3d b;
-  Vector3d c;
-};
-
-BasisVectors get_real_space_basis(Matrix3d A) {
-  Matrix3d Ainv = A.inverse();
-  return {
-      Vector3d{Ainv(0,0), Ainv(0,1), Ainv(0,2)},
-      Vector3d{Ainv(1,0), Ainv(1,1), Ainv(1,2)},
-      Vector3d{Ainv(2,0), Ainv(2,1), Ainv(2,2)}
-  };
-}
 
 void Crystal::init_from_abc(Vector3d a, Vector3d b, Vector3d c) {
   // calculate B matrix, A matrix, set the input cell values
@@ -150,42 +136,6 @@ json Crystal::to_json() const {
   crystal_data["real_space_c"] = rsc;
   crystal_data["space_group_hall_symbol"] = space_group_.hall;
   return crystal_data;
-}
-
-BasisVectors constrain_monoclinic(const BasisVectors& basis) {
-  // Preserve lengths and beta but force:
-  //  a orthogonal to b,
-  //  c orthogonal to b,
-  const Vector3d& a = basis.a;
-  const Vector3d& b = basis.b;
-  const Vector3d& c = basis.c;
-
-  double la = a.norm();
-  double lb = b.norm();
-  double lc = c.norm();
-
-  double beta =
-      std::acos(
-          std::clamp(
-              c.normalized().dot(a.normalized()),
-              -1.0,
-              1.0));
-
-  Vector3d ey = b.normalized();
-  Vector3d temp = a - ey * a.dot(ey);
-  Vector3d ex = temp.normalized();
-  Vector3d ez = ey.cross(ex).normalized();
-
-  Vector3d a_new = la * ex;
-  Vector3d c_new = lc * (std::cos(beta) * ex + std::sin(beta) * ez);
-
-  Vector3d b_new = lb * ey;
-
-  return {
-      a_new,
-      b_new,
-      c_new
-  };
 }
 
 gemmi::UnitCell constrain_hexagonal_cell(gemmi::UnitCell cell){
