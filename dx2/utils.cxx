@@ -22,19 +22,6 @@ double angle_between_vectors_degrees(Vector3d v1, Vector3d v2) {
   return angle;
 }
 
-double angle_between_vectors_radians(Vector3d v1, Vector3d v2) {
-  double l1 = v1.norm();
-  double l2 = v2.norm();
-  double dot = v1.dot(v2);
-  double normdot = dot / (l1 * l2);
-  if (std::abs(normdot - 1.0) < 1E-6) {
-    return 0.0;
-  }
-  if (std::abs(normdot + 1.0) < 1E-6) {
-    return M_PI;
-  }
-  return std::acos(normdot);
-}
 
 /**
  * @brief Generate a pseudo-random UUID-like identifier.
