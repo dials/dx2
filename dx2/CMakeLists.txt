@@ -8,6 +8,7 @@ add_library(
     dials_format.cxx
     beam.cxx
     crystal.cxx
+    crystal_constraints.cxx
     detector.cxx
     goniometer.cxx
     scan.cxx
