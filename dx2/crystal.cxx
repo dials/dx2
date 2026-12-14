@@ -16,7 +16,6 @@ Matrix3d Matrix3d_from_gemmi_cb(gemmi::Op cb) {
                    (double)(rot[2][2] / cb.DEN)}};
 }
 
-
 void Crystal::init_from_abc(Vector3d a, Vector3d b, Vector3d c) {
   // calculate B matrix, A matrix, set the input cell values
   Matrix3d A{{a[0], a[1], a[2]}, {b[0], b[1], b[2]}, {c[0], c[1], c[2]}};
@@ -139,8 +138,6 @@ json Crystal::to_json() const {
   return crystal_data;
 }
 
-
-
 void Crystal::apply_lattice_constraints(){
 
   gemmi::UnitCell constrained;
@@ -188,5 +185,4 @@ void Crystal::apply_lattice_constraints(){
       frac.a[0][1], frac.a[1][1], frac.a[2][1],
       frac.a[0][2], frac.a[1][2], frac.a[2][2];
   A_ = U_ * B_;
-
 }

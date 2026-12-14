@@ -22,7 +22,6 @@ double angle_between_vectors_degrees(Vector3d v1, Vector3d v2) {
   return angle;
 }
 
-
 /**
  * @brief Generate a pseudo-random UUID-like identifier.
  *
