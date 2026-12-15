@@ -15,6 +15,8 @@ add_library(
     experiment_list.cxx
     beam_ops.cxx
     beam_io.cxx
+    profile_io.cxx
+    profile.cxx
 )
 target_link_libraries(
     dx2

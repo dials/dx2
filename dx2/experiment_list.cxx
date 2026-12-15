@@ -6,6 +6,7 @@
 #include <dx2/goniometer.hpp>
 #include <dx2/imagesequence.hpp>
 #include <dx2/profile.hpp>
+#include <dx2/profile_io.hpp>
 #include <dx2/scan.hpp>
 #include <dx2/utils.hpp>
 #include <unordered_set>
@@ -50,7 +51,7 @@ ExperimentList::ExperimentList(const json &experiment_data) {
   std::vector<std::shared_ptr<Profile>> profile_models;
   if (experiment_data.contains("profile")) {
     for (const auto &profile_json : experiment_data["profile"]) {
-      profile_models.push_back(std::make_shared<Profile>(Profile(profile_json)));
+      profile_models.push_back(std::make_shared<Profile>(profile_io::from_json(profile_json)));
     }
   }
 
@@ -83,6 +84,7 @@ json ExperimentList::to_json() const {
   result["goniometer"] = json::array();
   result["imageset"] = json::array();
   result["crystal"] = json::array();
+  result["profile"] = json::array();
 
   std::unordered_map<const Beam *, std::size_t> beam_indices;
   std::unordered_map<const Detector *, std::size_t> detector_indices;
@@ -90,6 +92,7 @@ json ExperimentList::to_json() const {
   std::unordered_map<const Goniometer *, std::size_t> goniometer_indices;
   std::unordered_map<const ImageSequence *, std::size_t> imageset_indices;
   std::unordered_map<const Crystal *, std::size_t> crystal_indices;
+  std::unordered_map<const Profile *, std::size_t> profile_indices;
 
   for (const auto &expt : _experiments) {
 
@@ -179,6 +182,23 @@ json ExperimentList::to_json() const {
       }
 
       expt_json["crystal"] = crystal_it->second;
+    }
+
+    //
+    // Optional profile
+    //
+    if (expt.has_profile()) {
+
+      const Profile *profile_ptr = expt._models.profile.get();
+
+      auto [profile_it, profile_inserted] =
+          profile_indices.emplace(profile_ptr, profile_indices.size());
+
+      if (profile_inserted) {
+        result["profile"].push_back(profile_io::to_json(*expt._models.profile));
+      }
+
+      expt_json["profile"] = profile_it->second;
     }
 
     result["experiment"].push_back(std::move(expt_json));
