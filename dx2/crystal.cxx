@@ -4,6 +4,7 @@
  */
 
 #include "dx2/crystal.hpp"
+#include "dx2/crystal_constraints.hpp"
 
 Matrix3d Matrix3d_from_gemmi_cb(gemmi::Op cb) {
   std::array<std::array<int, 3>, 3> rot = cb.rot;
@@ -113,6 +114,10 @@ const gemmi::SpaceGroup &Crystal::get_space_group() const {
   return space_group_;
 }
 
+void Crystal::set_space_group(gemmi::SpaceGroup space_group) {
+  space_group_ = space_group;
+}
+
 Matrix3d Crystal::get_A_matrix() const { return A_; }
 
 Matrix3d Crystal::get_B_matrix() const { return B_; }
@@ -131,4 +136,51 @@ json Crystal::to_json() const {
   crystal_data["real_space_c"] = rsc;
   crystal_data["space_group_hall_symbol"] = space_group_.hall;
   return crystal_data;
+}
+
+void Crystal::apply_lattice_constraints() {
+
+  gemmi::UnitCell constrained;
+  char centring;
+
+  switch (space_group_.crystal_system()) {
+
+  case gemmi::CrystalSystem::Hexagonal:
+    constrained = constrain_hexagonal_cell(get_unit_cell());
+    break;
+
+  case gemmi::CrystalSystem::Tetragonal:
+    constrained = constrain_tetragonal_cell(get_unit_cell());
+    break;
+
+  case gemmi::CrystalSystem::Orthorhombic:
+    constrained = constrain_orthorhombic_cell(get_unit_cell());
+    break;
+
+  case gemmi::CrystalSystem::Cubic:
+    constrained = constrain_cubic_cell(get_unit_cell());
+    break;
+
+  case gemmi::CrystalSystem::Trigonal: {
+    centring = std::toupper(space_group_.centring_type());
+    if (centring == 'R') {
+      constrained = constrain_trigonal_cell(get_unit_cell());
+    } else {
+      constrained = constrain_hexagonal_cell(get_unit_cell());
+    }
+    break;
+  }
+
+  case gemmi::CrystalSystem::Monoclinic:
+    constrained = constrain_monoclinic_cell(get_unit_cell());
+    break;
+
+  default: // Triclinic
+    constrained = get_unit_cell();
+  }
+
+  gemmi::Mat33 frac = constrained.frac.mat;
+  B_ << frac.a[0][0], frac.a[1][0], frac.a[2][0], frac.a[0][1], frac.a[1][1],
+      frac.a[2][1], frac.a[0][2], frac.a[1][2], frac.a[2][2];
+  A_ = U_ * B_;
 }

@@ -21,9 +21,11 @@
 #include "dx2/h5/h5dispatch.hpp"
 #include "dx2/h5/h5utils.hpp"
 #include <array>
+#include <cstdint>
 #include <cstdlib>
 #include <hdf5.h>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #pragma region Raw writer
@@ -344,9 +346,4 @@ void write_data_to_h5_file(std::string_view filename,
                              dataset_name);
   }
 }
-#pragma endregion
-#pragma region Attribute writer
-void write_experiment_metadata(hid_t group_id,
-                               const std::vector<uint64_t> &experiment_ids,
-                               const std::vector<std::string> &identifiers);
 #pragma endregion

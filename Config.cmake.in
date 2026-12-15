@@ -1,3 +1,22 @@
 @PACKAGE_INIT@
 
-include ( "${CMAKE_CURRENT_LIST_DIR}/DX2Targets.cmake" )
+include(CMakeFindDependencyMacro)
+
+find_dependency(HDF5)
+find_dependency(gemmi CONFIG)
+find_dependency(nlohmann_json 3.11.3)
+find_dependency(fmt 11.0)
+find_dependency(Eigen3)
+find_dependency(mdspan)
+
+# Link-only dependencies carried by a static dx2. FindLZ4 is installed
+# beside this file.
+list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_LIST_DIR}")
+if(NOT TARGET LZ4::LZ4)
+    find_dependency(LZ4)
+endif()
+if(@zstd_FOUND@)
+    find_dependency(zstd CONFIG)
+endif()
+
+include("${CMAKE_CURRENT_LIST_DIR}/DX2Targets.cmake")

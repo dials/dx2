@@ -245,6 +245,16 @@ std::array<double, 2> Panel::mm_to_px(double x, double y) const {
 
 std::array<double, 2> Panel::get_pixel_size() const { return pixel_size_; }
 
+std::array<int, 2> Panel::get_image_size() const { return image_size_; }
+
+std::array<double, 2> Panel::get_trusted_range() const {
+  return trusted_range_;
+}
+
+void Panel::set_trusted_range(std::array<double, 2> trusted_range) {
+  trusted_range_ = trusted_range;
+}
+
 double Panel::get_resolution_at_pixel(const Vector3d &s0,
                                       std::array<double, 2> xy) const {
   const double TINY_SINE_THETA = 1e-9;
