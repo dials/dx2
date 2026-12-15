@@ -20,6 +20,7 @@ add_library(
     beam_io.cxx
     profile_io.cxx
     profile.cxx
+    profile_ops.cxx
     image/compression.cxx
     image/chunk_decoder.cxx
     image/image_source.cxx
