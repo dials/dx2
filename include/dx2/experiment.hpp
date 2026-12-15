@@ -28,8 +28,7 @@ public:
         : beam(std::move(beam)), detector(std::move(detector)),
           scan(std::move(scan)), goniometer(std::move(goniometer)),
           imagesequence(std::move(imagesequence)), crystal(std::move(crystal)),
-          profile(std::move(profile)) {
-    }
+          profile(std::move(profile)) {}
 
     std::shared_ptr<Beam> beam;
     std::shared_ptr<Detector> detector;

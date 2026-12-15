@@ -51,7 +51,8 @@ ExperimentList::ExperimentList(const json &experiment_data) {
   std::vector<std::shared_ptr<Profile>> profile_models;
   if (experiment_data.contains("profile")) {
     for (const auto &profile_json : experiment_data["profile"]) {
-      profile_models.push_back(std::make_shared<Profile>(profile_io::from_json(profile_json)));
+      profile_models.push_back(
+          std::make_shared<Profile>(profile_io::from_json(profile_json)));
     }
   }
 

@@ -12,12 +12,14 @@ Profile from_json(const json &profile_data) {
   if (type == "gaussian_rs") {
     return GaussianRSProfile(profile_data);
   } else if (type == "ellipsoid") {
-    if (profile_data[type].find("parameterisation") != profile_data[type].end()){
-        if (profile_data[type]["parameterisation"] == "simple6"){
-            return EllipsoidProfileS6(profile_data);
-        }
+    if (profile_data[type].find("parameterisation") !=
+        profile_data[type].end()) {
+      if (profile_data[type]["parameterisation"] == "simple6") {
+        return EllipsoidProfileS6(profile_data);
+      }
     }
-    throw std::runtime_error("Ellipsoid profile model, only simple6 parameterisation supported");
+    throw std::runtime_error(
+        "Ellipsoid profile model, only simple6 parameterisation supported");
   } else {
     throw std::runtime_error("Unknown profile id: " + type);
   }
