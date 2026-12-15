@@ -6,6 +6,9 @@ target_link_libraries(test_crystal GTest::gtest_main dx2 Eigen3::Eigen nlohmann_
 add_executable(test_scan test_scan.cxx)
 target_link_libraries(test_scan GTest::gtest_main dx2 nlohmann_json::nlohmann_json)
 
+add_executable(test_profile test_profile.cxx)
+target_link_libraries(test_profile GTest::gtest_main dx2 nlohmann_json::nlohmann_json)
+
 add_executable(test_beam test_beam.cxx)
 target_link_libraries(test_beam GTest::gtest_main dx2 Eigen3::Eigen nlohmann_json::nlohmann_json)
 
@@ -64,6 +67,7 @@ target_link_libraries(test_experiment_list GTest::gtest_main dx2)
 set(DX2_TESTS
     test_crystal
     test_beam
+    test_profile
     test_scan
     test_beam_ops
     test_detector_attenuations
